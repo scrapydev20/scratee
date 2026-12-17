@@ -12,6 +12,9 @@
 //   version()                                -> string
 
 const WASM_MODULE = './wasm/scratee_wasm.js';
+// Bump with every release: it changes the .wasm URL, so browsers drop the
+// year-long cached copy (vercel.json marks /wasm/*.wasm immutable).
+const WASM_VERSION = '0.2.0';
 const SAMPLE_PDF_URL = './samples/sample-spec.pdf';
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_HIGHLIGHT_BYTES = 2 * 1024 * 1024;
@@ -1012,7 +1015,9 @@ async function loadWasm() {
   setWasmState('', 'Loading WASM');
   try {
     const mod = await import(WASM_MODULE);
-    await mod.default();
+    await mod.default({
+      module_or_path: new URL(`./wasm/scratee_wasm_bg.wasm?v=${WASM_VERSION}`, document.baseURI),
+    });
     wasm = {
       extract: mod.extract,
       extract_pdf: mod.extract_pdf,
