@@ -1,0 +1,32 @@
+[package]
+name = "scratee-wasm"
+description = "WebAssembly bindings for scratee-core, scratee-pdf and scratee-log: term extraction in the browser."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+# Built with wasm-pack for apps/web and apps/vscode-ext, not published to crates.io.
+publish = false
+
+[lib]
+# `cdylib` for the `.wasm` module, `rlib` so the native tests can link it.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+scratee-core.workspace = true
+scratee-pdf.workspace = true
+scratee-log.workspace = true
+serde.workspace = true
+wasm-bindgen.workspace = true
+serde-wasm-bindgen.workspace = true
+
+# On wasm32-unknown-unknown, `getrandom` (used by lopdf only to write
+# encrypted files) needs its JavaScript backend to compile.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+lopdf = { workspace = true, features = ["wasm_js"] }
+
+[dev-dependencies]
+scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }

@@ -1,0 +1,19 @@
+[package]
+name = "scratee-log"
+description = "CI/CD and platform log adapter for scratee-core: strips ANSI codes, timestamps and IDs, unwraps NDJSON, and extracts ranked error codes with line numbers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["log-analysis", "ci", "logs", "error-codes", "triage"]
+categories = ["text-processing", "development-tools::debugging"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[dependencies]
+scratee-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

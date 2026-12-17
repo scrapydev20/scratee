@@ -1,0 +1,107 @@
+name = "logs"
+version = "0.1.0"
+
+# Profile for CI/CD, build and platform logs (Jenkins, GitHub Actions,
+# Vercel, Cloudflare, Splunk, Kubernetes, ...). Feed it text that went
+# through `scratee-log`'s normalizer: ANSI codes, timestamps, UUIDs, URLs and
+# long hex IDs are already gone, and NDJSON lines are reduced to their
+# message/error/stack payloads.
+
+[limits]
+min_identifier_len = 3
+min_acronym_len = 2
+max_acronym_len = 6
+
+[kind_weights]
+# In logs, error codes are the strongest signal.
+cve_id = 0.95
+standard_id = 0.92
+error_code = 1.00
+function_symbol = 0.85
+identifier = 0.70
+acronym = 0.55
+
+[context_boosts]
+# Logs have no Markdown structure worth boosting, except backtick-quoted
+# names in compiler output (rustc, Go vet, ...).
+heading = 1.00
+inline_code = 1.15
+code_fence = 1.00
+body = 1.00
+
+[scoring]
+# Normalization constant k in: score = raw / (raw + k)
+saturation_k = 1.5
+
+[stopwords]
+# Uppercase log boilerplate (levels, HTTP verbs, units, time zones, build
+# step words) and common English words. Acronym matches are uppercase-only,
+# so this list filters every casing that could be classified.
+acronyms = [
+    # Log levels, including short forms (logrus, zap, glog, syslog).
+    "INFO", "WARN", "WARNING", "ERROR", "ERR", "DEBUG", "TRACE", "FATAL", "LOG",
+    "NOTICE", "CRIT", "ALERT", "EMERG", "SEVERE", "PANIC",
+    "INF", "WRN", "DBG", "FTL", "TRC", "ERRO", "DEBU", "PANI", "VERB",
+    # Time zones.
+    "UTC", "GMT", "PST", "PDT", "EST", "EDT", "CET", "CEST", "IST", "JST",
+    # HTTP.
+    "HTTP", "HTTPS", "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS",
+    # Values and streams.
+    "OK", "EOF", "NULL", "TRUE", "FALSE", "NONE", "STDOUT", "STDERR", "STDIN",
+    # Build and test steps.
+    "BUILD", "DONE", "PASS", "PASSED", "FAIL", "FAILED", "SKIP", "START", "END",
+    "LINE", "STEP", "EXIT", "CODE", "READY", "RUN", "FROM", "COPY", "ADD", "ENV",
+    "ARG", "CMD",
+    # Units and process fields.
+    "KB", "MB", "GB", "TB", "KIB", "MIB", "GIB", "MS", "NS", "AM", "PM",
+    "ID", "PID", "TID", "UID",
+    # Common English words and markers.
+    "A", "I", "AN", "AS", "AT", "BE", "BY", "DO", "GO", "IF", "IN", "IS", "IT",
+    "NO", "OF", "ON", "OR", "SO", "TO", "UP", "US", "WE",
+    "THE", "AND", "FOR", "NOT", "BUT", "ALL", "ANY", "CAN", "HAS", "MAY", "NEW",
+    "NOW", "OLD", "ONE", "OUT", "OWN", "SEE", "TWO", "USE", "WAY", "WHO",
+    "NOTE", "TODO", "FIXME", "TIP", "README", "BUG", "FOUND", "VALUE"
+]
+
+# Identifier-shaped noise: structured-log field names and product names.
+identifiers = [
+    "true", "false", "null", "none", "undefined", "self", "this", "that",
+    "example", "default", "node_modules",
+    "trace_id", "span_id", "request_id", "req_id", "correlation_id", "session_id",
+    "user_id", "status_code", "response_time", "duration_ms", "edge_location",
+    "ray_id", "log_level", "client_ip", "remote_addr", "user_agent",
+    "traceid", "spanid", "requestid", "userid", "statuscode", "useragent",
+    "github", "gitlab", "javascript", "typescript", "powershell", "macos",
+    "nodejs", "devops"
+]
+
+[error_codes]
+# Exact, case-sensitive tokens classified as `error_code`, on top of the
+# built-in rules (E0382, ERR_*, POSIX errno names, HTTP_4xx/5xx).
+exact = [
+    # POSIX signals.
+    "SIGABRT", "SIGALRM", "SIGBUS", "SIGCHLD", "SIGFPE", "SIGHUP", "SIGILL",
+    "SIGINT", "SIGKILL", "SIGPIPE", "SIGQUIT", "SIGSEGV", "SIGSTOP", "SIGSYS",
+    "SIGTERM", "SIGTRAP", "SIGUSR1", "SIGUSR2", "SIGXCPU",
+    # Kubernetes and container states.
+    "OOMKilled", "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull",
+    "ErrImageNeverPull", "InvalidImageName", "ContainerCannotRun",
+    "DeadlineExceeded", "BackoffLimitExceeded", "FailedScheduling", "FailedMount",
+    "NodeNotReady",
+    # Node.js and npm codes outside the POSIX table.
+    "ELIFECYCLE", "ENOTFOUND", "EAI_AGAIN", "ERESOLVE", "EINTEGRITY", "EBADENGINE",
+    # Vercel runtime errors.
+    "FUNCTION_INVOCATION_FAILED", "FUNCTION_INVOCATION_TIMEOUT",
+    "FUNCTION_PAYLOAD_TOO_LARGE", "EDGE_FUNCTION_INVOCATION_FAILED",
+    "EDGE_FUNCTION_INVOCATION_TIMEOUT", "MIDDLEWARE_INVOCATION_FAILED",
+    "MIDDLEWARE_INVOCATION_TIMEOUT", "NO_RESPONSE_FROM_FUNCTION"
+]
+
+# Uppercase prefixes followed by exactly 4 or 5 digits: TypeScript (TS2322),
+# C# (CS0246), MSBuild (MSB3073), MSVC linker (LNK2019), NuGet (NU1101),
+# ShellCheck (SC2086).
+digit_prefixes = ["CS", "LNK", "MSB", "NU", "SC", "TS"]
+
+# PascalCase names ending in one of these are exception and error types:
+# NullPointerException, TypeError, RuntimeError, TimeoutError.
+pascal_suffixes = ["Error", "Exception"]

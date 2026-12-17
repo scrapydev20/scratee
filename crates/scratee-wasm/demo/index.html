@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCRATEE – term extraction in your browser</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d1117; --panel: #161b22; --panel-2: #1c2330; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #4493f8; --accent-2: #1f6feb;
+    --ok: #3fb950; --warn: #d29922; --err: #f85149;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .2px; }
+  h1 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .lede { color: var(--muted); margin: 0 0 20px; }
+
+  #drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    min-height: 150px; padding: 22px; text-align: center; cursor: pointer;
+    background: var(--panel); border: 2px dashed var(--border); border-radius: 12px;
+    transition: border-color .15s, background .15s;
+  }
+  #drop:hover, #drop:focus-visible, #drop.over { border-color: var(--accent); background: var(--panel-2); outline: none; }
+  #drop.disabled { opacity: .5; pointer-events: none; }
+  #drop strong { font-size: 16px; }
+  #drop span { color: var(--muted); font-size: 13px; }
+  #file { display: none; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 16px 0 12px; }
+  .controls label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  input[type="number"] {
+    width: 84px; padding: 6px 8px; background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; font: inherit;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    padding: 6px 12px; cursor: pointer; color: var(--muted); font-size: 13px; background: var(--panel);
+    border-right: 1px solid var(--border);
+  }
+  .seg label:last-of-type { border-right: 0; }
+  .seg input:checked + label { background: var(--accent-2); color: #fff; }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .spacer { flex: 1; }
+  button {
+    padding: 7px 14px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+
+  #banner {
+    display: none; margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; font-size: 14px;
+    background: rgba(210, 153, 34, .12); border: 1px solid var(--warn); color: #f0c674;
+  }
+  #banner.show { display: block; }
+
+  #status {
+    display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 10px; padding: 8px 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; color: var(--muted); min-height: 38px;
+  }
+  #status b { color: var(--text); font-weight: 600; }
+  #status .err { color: var(--err); font-weight: 600; }
+  #status .ok { color: var(--ok); }
+  #status .name { max-width: 100%; overflow-wrap: anywhere; }
+
+  #out {
+    width: 100%; height: 440px; resize: vertical; padding: 12px 14px;
+    background: #010409; color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+    font: 13px/1.5 var(--mono); white-space: pre; overflow: auto; tab-size: 4;
+  }
+  #out:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  footer { margin-top: 14px; color: var(--muted); font-size: 12px; }
+  code { font-family: var(--mono); background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SCRATEE <small>technical term extraction, in your browser</small></h1>
+  <p class="lede">Upload a Markdown, text or PDF file. Everything runs locally in WebAssembly; the file never leaves your machine.</p>
+
+  <div id="drop" role="button" tabindex="0" aria-label="Choose a file or drop it here" aria-controls="out">
+    <strong>Drop a file here, or click to choose</strong>
+    <span>.md, .mdx, .txt or .pdf, up to 10 MB</span>
+  </div>
+  <input id="file" type="file" accept=".md,.mdx,.txt,.pdf" tabindex="-1">
+
+  <div class="controls">
+    <label>top&nbsp;k
+      <input id="topk" type="number" min="1" step="1" value="25" placeholder="all" aria-describedby="topk-hint">
+    </label>
+    <span id="topk-hint" style="color:var(--muted);font-size:12px">empty = all terms</span>
+    <div class="seg" role="radiogroup" aria-label="Output view">
+      <input type="radio" name="view" id="v-json" value="json" checked><label for="v-json">Pretty JSON</label>
+      <input type="radio" name="view" id="v-text" value="text"><label for="v-text">Summary text</label>
+    </div>
+    <span class="spacer"></span>
+    <button id="copy" type="button" class="primary" disabled>Copy output</button>
+    <button id="clear" type="button" disabled>Clear</button>
+  </div>
+
+  <div id="banner" role="alert"></div>
+  <div id="status" role="status" aria-live="polite"><span>Loading WebAssembly module…</span></div>
+
+  <label for="out" style="position:absolute;left:-9999px">Extraction output</label>
+  <textarea id="out" readonly spellcheck="false" placeholder="Extraction output appears here."></textarea>
+
+  <footer>
+    Spans are UTF-8 byte offsets. For PDFs they index each page's normalized text, not the file.
+  </footer>
+</main>
+
+<script type="module">
+const MAX_BYTES = 10 * 1024 * 1024;
+const TEXT_EXTS = new Set(['md', 'mdx', 'txt']);
+const SCANNED_MSG = 'This PDF has no extractable text: it is probably scanned or image-only. There is no OCR, so no terms were found.';
+const BUILD_HELP = 'Could not load ../pkg/scratee_wasm.js. Build it from the repository root with\n' +
+  '  wasm-pack build crates/scratee-wasm --target web --release\n' +
+  'then serve the crates/scratee-wasm folder over http (for example `python -m http.server 8000` there) ' +
+  'and open http://localhost:8000/demo/. Opening the file directly will not work.';
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  drop: $('drop'), file: $('file'), topk: $('topk'), copy: $('copy'), clear: $('clear'),
+  banner: $('banner'), status: $('status'), out: $('out'),
+};
+
+let wasm = null;        // { extract, extract_pdf } once loaded
+let current = null;     // { file, kind, result, ms } for the last successful run
+let runId = 0;          // guards against overlapping runs
+
+// ---- status / banner (always textContent: file names and errors are untrusted) ----
+function setStatus(parts) {
+  els.status.replaceChildren();
+  for (const p of parts) {
+    const span = document.createElement('span');
+    if (p.label) {
+      const b = document.createElement('b');
+      b.textContent = p.label + ' ';
+      span.append(b);
+    }
+    span.append(document.createTextNode(p.text));
+    if (p.cls) span.className = p.cls;
+    els.status.append(span);
+  }
+}
+const showBanner = (msg) => { els.banner.textContent = msg; els.banner.classList.toggle('show', !!msg); };
+const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+const fmtMs = (ms) => ms < 10 ? `${ms.toFixed(2)} ms` : ms < 1000 ? `${ms.toFixed(1)} ms` : `${(ms / 1000).toFixed(2)} s`;
+
+function setError(file, message) {
+  const parts = [];
+  if (file) parts.push({ label: 'File', text: file.name, cls: 'name' });
+  parts.push({ label: 'Error', text: message, cls: 'err' });
+  setStatus(parts);
+}
+
+// ---- output formatting ----
+function spanText(spans, max = 3) {
+  const shown = spans.slice(0, max).map((s) => `${s.start}-${s.end}`).join(', ');
+  return spans.length > max ? `${shown} (+${spans.length - max} more)` : shown;
+}
+const col = (s, w) => String(s).padEnd(w);
+
+function termTable(terms, lastColumn) {
+  if (!terms.length) return ['  (no terms found)'];
+  const kw = Math.max(4, ...terms.map((t) => t.kind.length));
+  const tw = Math.min(48, Math.max(4, ...terms.map((t) => t.term.length)));
+  const lines = [`  ${col('kind', kw)}  ${col('score', 5)}  ${col('n', 3)}  ${col('term', tw)}  ${lastColumn.title}`];
+  for (const t of terms) {
+    lines.push(`  ${col(t.kind, kw)}  ${t.score.toFixed(3)}  ${col(t.count, 3)}  ${col(t.term, tw)}  ${lastColumn.value(t)}`);
+  }
+  return lines;
+}
+
+function summaryText({ file, kind, result }) {
+  const lines = [];
+  if (kind === 'pdf') {
+    const s = result.summary;
+    lines.push(`${file.name}  (PDF, ${s.total_pages} page${s.total_pages === 1 ? '' : 's'}, ${s.pages_with_text} with text, ${s.terms.length} terms)`);
+    if (s.is_likely_scanned) lines.push(`WARNING: ${SCANNED_MSG}`);
+    for (const w of s.warnings) if (!s.is_likely_scanned) lines.push(`note: ${w}`);
+    lines.push('', 'DOCUMENT TERMS (pages)');
+    lines.push(...termTable(s.terms, { title: 'pages', value: (t) => t.pages.join(', ') }));
+    for (const p of result.pages) {
+      lines.push('', `PAGE ${p.page_number}  (${p.input_bytes} bytes of text)`);
+      lines.push(...termTable(p.terms, { title: 'bytes', value: (t) => spanText(t.spans) }));
+    }
+  } else {
+    lines.push(`${file.name}  (${result.profile}, ${result.input_bytes} bytes, ${result.terms.length} terms)`);
+    lines.push('');
+    lines.push(...termTable(result.terms, { title: 'bytes', value: (t) => spanText(t.spans) }));
+  }
+  return lines.join('\n');
+}
+
+function render() {
+  if (!current) { els.out.value = ''; return; }
+  const view = document.querySelector('input[name="view"]:checked').value;
+  els.out.value = view === 'json' ? JSON.stringify(current.result, null, 2) : summaryText(current);
+  els.out.scrollTop = 0;
+}
+
+// ---- processing ----
+function readTopK() {
+  const raw = els.topk.value.trim();
+  if (raw === '') return { value: undefined };
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) return { error: 'top k must be a whole number, or empty for all terms.' };
+  return { value: n };
+}
+
+const extOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
+const nextPaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+async function process(file) {
+  if (!wasm || !file) return;
+  const id = ++runId;
+  showBanner('');
+
+  const ext = extOf(file.name);
+  const isPdf = ext === 'pdf';
+  if (!isPdf && !TEXT_EXTS.has(ext)) {
+    return fail(file, `Unsupported file type ".${ext || '?'}". Use .md, .mdx, .txt or .pdf.`);
+  }
+  if (file.size > MAX_BYTES) {
+    return fail(file, `File is ${fmtBytes(file.size)}; the limit is 10 MB so the tab stays responsive.`);
+  }
+  const topK = readTopK();
+  if (topK.error) return fail(file, topK.error);
+
+  els.copy.disabled = els.clear.disabled = true;
+  setStatus([
+    { label: 'File', text: file.name, cls: 'name' },
+    { label: 'Type', text: isPdf ? 'PDF' : 'Markdown/text' },
+    { label: 'Size', text: fmtBytes(file.size) },
+    { text: 'Processing…' },
+  ]);
+  await nextPaint();   // let the status paint before the synchronous WASM call
+
+  try {
+    let result, ms;
+    if (isPdf) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const t0 = performance.now();
+      result = wasm.extract_pdf(bytes, topK.value);
+      ms = performance.now() - t0;
+    } else {
+      const text = await file.text();
+      const t0 = performance.now();
+      result = wasm.extract(text, topK.value);
+      ms = performance.now() - t0;
+    }
+    if (id !== runId) return;   // a newer run superseded this one
+    current = { file, kind: isPdf ? 'pdf' : 'text', result, ms };
+    render();
+    const terms = isPdf ? result.summary.terms.length : result.terms.length;
+    setStatus([
+      { label: 'File', text: file.name, cls: 'name' },
+      { label: 'Type', text: isPdf ? `PDF, ${result.summary.total_pages} page${result.summary.total_pages === 1 ? '' : 's'}` : 'Markdown/text' },
+      { label: 'Size', text: fmtBytes(file.size) },
+      { label: 'Terms', text: String(terms) },
+      { label: 'Processed locally in', text: fmtMs(ms), cls: 'ok' },
+    ]);
+    if (isPdf && result.summary.is_likely_scanned) showBanner(SCANNED_MSG);
+    els.copy.disabled = els.clear.disabled = false;
+  } catch (err) {
+    if (id !== runId) return;
+    fail(file, err && err.message ? err.message : String(err));
+  }
+}
+
+function fail(file, message) {
+  current = null;
+  els.out.value = '';
+  els.copy.disabled = true;
+  els.clear.disabled = false;
+  setError(file, message);
+}
+
+// ---- UI wiring ----
+function pick(files) {
+  if (!files || !files.length) return;
+  const file = files[0];
+  els.file.value = '';           // allow choosing the same file again
+  lastFile = file;
+  process(file);
+  if (files.length > 1) {
+    // Keep the result of the first file; tell the user the rest were ignored.
+    showBanner(`${files.length} files were dropped; only "${file.name}" was processed.`);
+  }
+}
+let lastFile = null;
+
+els.drop.addEventListener('click', () => els.file.click());
+els.drop.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.file.click(); }
+});
+els.file.addEventListener('change', () => pick(els.file.files));
+for (const ev of ['dragenter', 'dragover']) {
+  els.drop.addEventListener(ev, (e) => { e.preventDefault(); els.drop.classList.add('over'); });
+}
+for (const ev of ['dragleave', 'drop']) {
+  els.drop.addEventListener(ev, (e) => { e.preventDefault(); els.drop.classList.remove('over'); });
+}
+els.drop.addEventListener('drop', (e) => pick(e.dataTransfer && e.dataTransfer.files));
+// A file dropped outside the zone must not navigate the page away.
+for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.preventDefault());
+
+document.querySelectorAll('input[name="view"]').forEach((r) => r.addEventListener('change', render));
+
+let topkTimer = 0;
+els.topk.addEventListener('input', () => {
+  clearTimeout(topkTimer);
+  if (lastFile) topkTimer = setTimeout(() => process(lastFile), 350);
+});
+
+els.copy.addEventListener('click', async () => {
+  const text = els.out.value;
+  const done = (ok) => {
+    els.copy.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => { els.copy.textContent = 'Copy output'; }, 1400);
+  };
+  try {
+    await navigator.clipboard.writeText(text);
+    done(true);
+  } catch {
+    els.out.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* ignored */ }
+    done(ok);
+  }
+});
+
+els.clear.addEventListener('click', () => {
+  runId++;
+  clearTimeout(topkTimer);
+  current = null;
+  lastFile = null;
+  els.file.value = '';
+  els.out.value = '';
+  els.copy.disabled = els.clear.disabled = true;
+  showBanner('');
+  setStatus([{ text: 'Ready. Choose a file to extract terms from.' }]);
+});
+
+// ---- load WebAssembly ----
+els.drop.classList.add('disabled');
+try {
+  const mod = await import('../pkg/scratee_wasm.js');
+  await mod.default();
+  wasm = { extract: mod.extract, extract_pdf: mod.extract_pdf };
+  els.drop.classList.remove('disabled');
+  setStatus([{ text: `Ready. Engine ${mod.version()}. Choose a file to extract terms from.` }]);
+} catch (err) {
+  setStatus([{ label: 'Error', text: 'WebAssembly module failed to load.', cls: 'err' }]);
+  els.out.value = BUILD_HELP + (err && err.message ? `\n\n(${err.message})` : '');
+}
+</script>
+</body>
+</html>

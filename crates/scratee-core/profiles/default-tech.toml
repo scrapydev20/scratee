@@ -1,0 +1,44 @@
+name = "default-tech"
+version = "0.1.0"
+
+[limits]
+min_identifier_len = 3
+min_acronym_len = 2
+max_acronym_len = 6
+
+[kind_weights]
+cve_id = 1.00
+standard_id = 0.97
+error_code = 0.95
+function_symbol = 0.90
+identifier = 0.80
+acronym = 0.70
+
+[context_boosts]
+heading = 1.35
+inline_code = 1.25
+code_fence = 1.05
+body = 1.00
+
+[scoring]
+# Normalization constant k in: score = raw / (raw + k)
+saturation_k = 1.5
+
+[stopwords]
+# Common uppercase words/markers that should not be classified as technical acronyms
+acronyms = [
+    "A", "I", "AN", "AS", "AT", "BE", "BY", "DO", "GO", "IF", "IN", "IS", "IT",
+    "NO", "OF", "ON", "OR", "SO", "TO", "UP", "US", "WE",
+    "THE", "AND", "FOR", "NOT", "BUT", "ALL", "ANY", "CAN", "HAS", "MAY", "NEW",
+    "NOW", "OLD", "ONE", "OUT", "OWN", "SEE", "TWO", "USE", "WAY", "WHO",
+    "NOTE", "TODO", "FIXME", "WARN", "INFO", "TIP", "FAQ", "DOCS", "READ", "TRUE", "FALSE",
+    "README", "SAFETY", "BUG", "OK", "FAILED", "PASSED", "ERROR", "FOUND", "VALUE", "PS", "TV",
+    "LLC"
+]
+
+# Common capitalized words or generic tokens excluded from Identifier matches
+identifiers = [
+    "true", "false", "null", "none", "self", "this", "that", "example", "default",
+    "rustdoc_include", "does_not_compile", "macos", "github", "powershell", "javascript",
+    "mdbook", "devops"
+]

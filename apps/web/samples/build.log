@@ -1,0 +1,38 @@
+Started by GitHub push by octocat (build 8c1d6e2f-0b4a-4c7e-9a51-2f8e7d6c5b4a)
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on ci-runner-07 in /var/lib/jenkins/workspace/checkout-web
+[Pipeline] stage (Install)
+2026-12-13T17:51:58.004Z [36mINFO[0m + npm ci --no-audit
+2026-12-13T17:51:59.310Z [33mWARN[0m npm warn deprecated inflight@1.0.6: This module is not supported
+2026-12-13T17:51:59.312Z [33mWARN[0m npm warn deprecated glob@7.2.3: Glob versions prior to v9 are no longer supported
+2026-12-13T17:52:04.551Z [36mINFO[0m added 1287 packages in 3s
+2026-12-13T17:52:04.702Z [36mINFO[0m cache saved for key node-modules-3f2a1b9c
+[Pipeline] stage (Build)
+2026-12-13T17:52:04.990Z [36mINFO[0m + next build
+2026-12-13T17:52:05.002Z [36mINFO[0m Creating an optimized production build ...
+2026-12-13T17:52:08.417Z [36mINFO[0m Compiled client and server bundles in 3.4s
+2026-12-13T17:52:08.420Z [36mINFO[0m Linting and checking validity of types ...
+2026-12-13T17:52:09.874Z [31mFailed to compile.[39m
+2026-12-13T17:52:09.875Z ./src/lib/payments.ts:42:7 [31mType error[39m: TS2322: Type 'string | undefined' is not assignable to type 'string'.
+2026-12-13T17:52:10.010Z [1m[31m✖[39m[22m build failed → exit code 1 (commit 3f2a1b9c4d5e6f708192a3b4c5d6e7f809a1b2c3)
+[Pipeline] stage (Preview runtime logs)
+2026-12-13T17:53:10.002Z [36mINFO[0m GET /api/health 200 in 3ms
+{"timestamp":"2026-12-13T17:53:11.120Z","level":"info","message":"GET /api/cart 200 in 41ms","trace_id":"0af7651916cd43dd8448eb211c80319c"}
+2026-12-13T17:53:11.502Z [36mINFO[0m GET /api/health 200 in 2ms
+2026-12-13T17:53:11.933Z [36mINFO[0m GET /api/products 200 in 18ms
+2026-12-13T17:53:12.004Z [36mINFO[0m GET /api/health 200 in 2ms
+{"timestamp":"2026-12-13T17:53:12.441Z","level":"error","message":"fetch failed: ERR_CONNECTION_RESET","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","edge_location":"SJC","stack":"TypeError: fetch failed\n    at async getPaymentIntent (/var/task/.next/server/app/api/checkout/route.js:1:2203)"}
+{"outcome":"exception","scriptName":"edge-router","exceptions":[{"name":"Error","message":"Network connection lost: ECONNREFUSED"}],"logs":[{"message":["upstream timed out: ETIMEDOUT"],"level":"error"}],"rayId":"8f2c1a9b3d4e5f60-SJC"}
+2026-12-13T17:53:13.010Z [36mINFO[0m GET /api/health 200 in 2ms
+2026-12-13T17:53:13.512Z [36mINFO[0m GET /api/products 200 in 16ms
+2026-12-13T17:53:14.004Z [36mINFO[0m GET /api/health 200 in 3ms
+2026-12-13T17:53:14.488Z [33mWARN[0m slow request: GET /api/checkout took 2210ms
+2026-12-13T17:53:15.002Z [36mINFO[0m GET /api/health 200 in 2ms
+2026-12-13T17:53:15.507Z [36mINFO[0m GET /api/products 200 in 17ms
+2026-12-13T17:53:16.001Z [36mINFO[0m GET /api/health 200 in 2ms
+Dec 13 17:54:02 ip-10-0-3-7 kubelet[1123]: Container api in pod checkout-7d9f8 was [1mOOMKilled[0m (exit code 137, signal SIGKILL)
+Dec 13 17:54:05 ip-10-0-3-7 kubelet[1123]: Back-off restarting failed container; pod status CrashLoopBackOff
+Exception in thread "main" java.lang.NullPointerException at com.acme.billing.InvoiceService.render(InvoiceService.java:88)
+See https://vercel.com/acme/checkout/deployments for details. Advisory CVE-2026-18421 (CWE-79) applies.
+##[error]Process completed with exit code 1.

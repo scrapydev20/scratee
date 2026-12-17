@@ -1,0 +1,30 @@
+[package]
+name = "scratee-api"
+description = "Thin, stateless HTTP wrapper around scratee-core, scratee-pdf and scratee-log."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+# Shipped as a container image (see the root Dockerfile), not as a crate.
+publish = false
+
+[[bin]]
+name = "scratee-api"
+path = "src/main.rs"
+
+[dependencies]
+scratee-core.workspace = true
+scratee-pdf.workspace = true
+scratee-log.workspace = true
+axum.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+
+[dev-dependencies]
+scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }
+serde_json.workspace = true
+tower.workspace = true

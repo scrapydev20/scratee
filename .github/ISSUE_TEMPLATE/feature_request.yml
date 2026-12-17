@@ -1,0 +1,55 @@
+name: Feature request
+description: A new identifier pattern, log format, input type, flag or surface.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        SCRATEE stays deterministic and local: no LLM calls, no network calls, and only two built-in profiles (`default-tech` and `logs`). Requests that fit inside those lines move fastest.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The workflow and what gets in the way today.
+      placeholder: I triage failed Gradle builds and the Kotlin compiler error codes are not extracted.
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Example input and the output you want
+      description: A few synthetic lines plus the terms and kinds you expect, such as `RUSTSEC-2024-0336` -> `cve_id`.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Identifier patterns (scratee-core matchers)
+        - Log normalization (scratee-log)
+        - PDF extraction (scratee-pdf)
+        - CLI flags or output
+        - MCP tools
+        - HTTP API
+        - Web playground or VS Code extension
+        - Docs
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have tried
+      description: A custom `--profile` TOML, a post-processing script, another tool.
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to open a pull request for this.

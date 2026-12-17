@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/scrapydev20/scratee/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Try the live playground
+    url: https://scratee.scrapydev20.com
+    about: Check how an input is extracted in your browser before filing.

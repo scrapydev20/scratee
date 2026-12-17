@@ -1,0 +1,33 @@
+[package]
+name = "scratee-core"
+description = "Deterministic, zero-AI technical term extraction (CVE and standard IDs, error codes, symbols, identifiers, acronyms) with exact UTF-8 byte spans."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["term-extraction", "nlp", "markdown", "rag", "deterministic"]
+categories = ["text-processing", "development-tools"]
+# Tests and benches read workspace fixtures, so only the library ships.
+include = ["/src", "/profiles", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[lib]
+# Only the Criterion target runs under `cargo bench`; libtest's bench harness
+# would reject Criterion flags such as `--save-baseline`.
+bench = false
+
+[dependencies]
+regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "extract_bench"
+harness = false

@@ -1,0 +1,117 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build `scratee` and `scratee-mcp` for every
+# target below and publish them, with SHA256SUMS.txt, as a GitHub Release of
+# this repository. Asset names carry no version, so
+# https://github.com/scrapydev20/scratee/releases/latest/download/<asset>
+# always points at the newest release. apps/web/install.sh and install.ps1
+# depend on these names.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: "1.100"
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 links against glibc 2.35, so the binary also runs on
+          # Ubuntu 22.04 CI runners and Debian 12. If GitHub retires this
+          # runner image, move to ubuntu-24.04 (glibc 2.39).
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+            archive: tar.gz
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          # Cross-compiled on the Apple Silicon runner; the crates are pure Rust.
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }} -p scratee -p scratee-mcp
+
+      - name: Package (.tar.gz)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          name="scratee-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/scratee" \
+             "target/${{ matrix.target }}/release/scratee-mcp" \
+             README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          rm -rf "dist/$name"
+
+      - name: Package (.zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $name = "scratee-${{ matrix.target }}"
+          $dir = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/scratee.exe", `
+                    "target/${{ matrix.target }}/release/scratee-mcp.exe", `
+                    README.md, LICENSE-MIT, LICENSE-APACHE -Destination $dir
+          Compress-Archive -Path $dir -DestinationPath "dist/$name.zip"
+          Remove-Item -Recurse -Force $dir
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scratee-${{ matrix.target }}
+          path: dist/scratee-${{ matrix.target }}.${{ matrix.archive }}
+          if-no-files-found: error
+
+  publish:
+    name: publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: scratee-*
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: |
+          sha256sum scratee-*.tar.gz scratee-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # Tags with a hyphen (v0.2.0-rc.1) are prereleases, which
+          # /releases/latest and the install scripts skip.
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Re-running the workflow replaces the assets.
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "SCRATEE $TAG" --generate-notes --verify-tag $prerelease
+          fi

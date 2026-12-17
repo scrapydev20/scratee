@@ -1,0 +1,292 @@
+# SCRATEE
+
+[![CI](https://github.com/scrapydev20/scratee/actions/workflows/ci.yml/badge.svg)](https://github.com/scrapydev20/scratee/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![Live playground](https://img.shields.io/badge/playground-scratee.scrapydev20.com-22D3EE.svg)](https://scratee.scrapydev20.com)
+
+**Deterministic, zero-AI technical term extraction in Rust.**
+
+SCRATEE pulls exact technical identifiers out of text: CVE and advisory IDs,
+protocol and standard IDs, error codes, function symbols, code identifiers and
+acronyms. Every term comes back typed, scored and ranked, with UTF-8 byte
+spans that slice straight back into the text. The same input always produces
+the same bytes of output.
+
+One pure Rust core runs everywhere, locally: a CLI, WebAssembly in the
+browser, a stateless HTTP API, and an MCP server for AI coding agents. It
+reads Markdown, plain text, PDFs with a text layer, and CI/CD or platform
+logs. Nothing is sent anywhere.
+
+[Try it in the browser](https://scratee.scrapydev20.com) (runs in WebAssembly,
+0 bytes uploaded) · [Docs](https://scratee.scrapydev20.com/docs.html) ·
+[Releases](https://github.com/scrapydev20/scratee/releases)
+
+## 30-second demo: a failed CI build
+
+The fastest way to see it work is a noisy build log. Grab the playground's
+sample (or use your own):
+
+```bash
+curl -fsSLO https://scratee.scrapydev20.com/samples/build.log
+```
+
+**Before:** 38 lines of ANSI colors, health checks, NDJSON log drains,
+timestamps and commit SHAs. A few of them:
+
+```text
+2026-12-13T17:52:09.875Z ./src/lib/payments.ts:42:7 \x1b[31mType error\x1b[39m: TS2322: Type 'string | undefined' is not ...
+2026-12-13T17:53:11.502Z \x1b[36mINFO\x1b[0m GET /api/health 200 in 2ms
+{"timestamp":"2026-12-13T17:53:12.441Z","level":"error","message":"fetch failed: ERR_CONNECTION_RESET","trace_id":"4bf92f35..."}
+Dec 13 17:54:02 ip-10-0-3-7 kubelet[1123]: Container api in pod checkout-7d9f8 was \x1b[1mOOMKilled\x1b[0m (exit code 137, signal SIGKILL)
+Exception in thread "main" java.lang.NullPointerException at com.acme.billing.InvoiceService.render(InvoiceService.java:88)
+```
+
+**After:** keep only failure lines plus 3 lines of context around each,
+strip the noise, and rank what is left:
+
+```bash
+scratee extract build.log --focus-failures --top-k 10 --pretty
+```
+
+```jsonc
+// Abridged: each term also carries "normalized", "score", "count" and byte "spans".
+{
+  "format": "log",
+  "total_lines": 38,
+  "processed_lines": 25,
+  "json_lines_detected": 3,
+  "ansi_stripped": true,
+  "terms": [
+    { "term": "InvoiceService",       "kind": "identifier", "lines": [36] },
+    { "term": "CrashLoopBackOff",     "kind": "error_code", "lines": [35] },
+    { "term": "ECONNREFUSED",         "kind": "error_code", "lines": [26] },
+    { "term": "ERR_CONNECTION_RESET", "kind": "error_code", "lines": [25] },
+    { "term": "ETIMEDOUT",            "kind": "error_code", "lines": [26] },
+    { "term": "NullPointerException", "kind": "error_code", "lines": [36] },
+    { "term": "OOMKilled",            "kind": "error_code", "lines": [34] },
+    { "term": "SIGKILL",              "kind": "error_code", "lines": [34] },
+    { "term": "TS2322",               "kind": "error_code", "lines": [17] },
+    { "term": "TypeError",            "kind": "error_code", "lines": [25] }
+  ]
+}
+```
+
+The same log, three ways:
+
+| | `grep -iE "err\|fail" build.log` | Paste the log into an LLM | `scratee extract build.log --focus-failures` |
+|---|---|---|---|
+| Output | 7 raw lines, ANSI codes and JSON envelopes included | Free-form prose | Typed, ranked terms with line numbers and byte spans, as JSON |
+| On this sample | Misses the `OOMKilled` / `SIGKILL` line and the `NullPointerException` line | Depends on the model and the prompt | 10 terms, including `TS2322`, `OOMKilled` and `NullPointerException` |
+| Same answer every run | Yes | No | Yes, byte for byte |
+| Log leaves your machine | No | Yes, all of it | No |
+| Cost per run | None | Tokens plus a network round trip | None, runs offline |
+| Feed it to a script or agent | Hard: unstructured lines | Hard: prose | Easy: JSON or JSONL |
+
+In CI, run it only when a job fails:
+
+```yaml
+- name: Summarize the failure
+  if: failure()
+  run: scratee extract build.log --focus-failures --top-k 20 --pretty > triage.json
+```
+
+## Install
+
+| Method | Command |
+|---|---|
+| Cargo (Rust 1.100+) | `cargo install scratee` (CLI) and `cargo install scratee-mcp` (MCP server) |
+| macOS / Linux, prebuilt | `curl -fsSL https://scratee.scrapydev20.com/install.sh \| sh` |
+| Windows (PowerShell), prebuilt | `irm https://scratee.scrapydev20.com/install.ps1 \| iex` |
+| Manual download | Archives on [GitHub Releases](https://github.com/scrapydev20/scratee/releases) |
+
+The install scripts download the archive for your platform from this
+repository's GitHub Releases, check it against the release's
+`SHA256SUMS.txt`, and install `scratee` and `scratee-mcp` into
+`~/.local/bin` (or `%LOCALAPPDATA%\scratee\bin`). Set `SCRATEE_VERSION=v0.1.0`
+to pin a release and `SCRATEE_INSTALL_DIR` to choose the directory. They
+never ask for `sudo`.
+
+Prebuilt targets: `x86_64-unknown-linux-gnu` (glibc 2.35+),
+`aarch64-apple-darwin`, `x86_64-apple-darwin` and `x86_64-pc-windows-msvc`.
+Anything else, including musl and Linux on ARM, works with `cargo install`.
+
+## Beyond logs: the full engine
+
+Logs are one input. The same core extracts terms from Markdown specs, PDF
+whitepapers and plain text, and serves them to agents and pipelines:
+
+```bash
+scratee extract ./docs/spec.md --top-k 25 --pretty      # Markdown or text
+scratee extract ./whitepaper.pdf --top-k 25             # PDF: per-page terms plus a document summary
+scratee extract ./docs --jsonl > terms.jsonl            # a folder, one JSON object per file, sorted paths
+```
+
+```text
+$ echo 'Patch CVE-2024-3094 before the EIP-1559 rollout; retry on `ECONNREFUSED` via `retryWithBackoff()`.' > note.md
+$ scratee extract note.md
+  ECONNREFUSED        error_code
+  retryWithBackoff()  function_symbol
+  CVE-2024-3094       cve_id
+  EIP-1559            standard_id          (one term per line here; the real output is JSON)
+```
+
+Inline code ranks first because its context boost is higher than prose.
+`EIP-1559` is a `standard_id`, never a `cve_id`: protocol standards are not
+vulnerabilities.
+
+### What gets extracted
+
+Each token is tested against six matchers in order, and the first match wins:
+
+| Kind | Examples |
+|---|---|
+| `cve_id` | `CVE-2026-18421`, `CWE-79`, `GHSA-jfh8-c2jp-5v3q` |
+| `standard_id` | `EIP-1559`, `EIP-8037`, `ERC-20`, `RFC-9110` |
+| `error_code` | `E0382`, `ERR_CONNECTION_RESET`, `HTTP_429`, POSIX errno names such as `ECONNREFUSED`; with the `logs` profile also `SIGKILL`, `OOMKilled`, `TS2322`, `TypeError` |
+| `function_symbol` | `parseFlow()`, `pkg.method()`, `std::mem::drop`, `scratee_core::extract()` |
+| `identifier` | `snake_case`, `camelCase`, `PascalCase`, `SCREAMING_SNAKE_CASE` |
+| `acronym` | `RAG`, `BM25`, `TLS`, `2FA` (2 to 6 uppercase letters or digits, minus stopwords) |
+
+The tokenizer is Markdown-aware and never copies or rewrites the input.
+Headings, inline code and fenced code score higher than prose. HTML comments,
+link URLs and reference definitions are skipped, and ordinary capitalized
+words such as `However` or `Linux` are ignored.
+
+Two profiles are embedded and set weights, boosts, limits and stopwords:
+[`default-tech`](crates/scratee-core/profiles/default-tech.toml) for documents
+and [`logs`](crates/scratee-core/profiles/logs.toml) for logs. Pass a built-in
+name or your own TOML file with `--profile`.
+
+### Spans you can trust
+
+For Markdown and text, every span satisfies `input[start..end]` equals the
+term, on the original bytes, including in multi-byte UTF-8 text such as
+`café`, `東京` or `🚀`. Logs and PDFs are normalized first (ANSI codes, IDs and
+JSON keys removed; PDF hyphenation rejoined), and their spans index that
+normalized text, which the adapters return. Log terms also list their
+1-indexed `lines` in the original file, and PDF terms list their pages.
+
+## Workspace crates
+
+Every surface wraps the same `scratee-core` `Extractor`, so they all return
+the same JSON for the same input.
+
+| Crate | Install / use | What it is |
+|---|---|---|
+| [`scratee-core`](crates/scratee-core) | `cargo add scratee-core` | The engine: Markdown-aware tokenizer, 6 ordered matchers, deterministic scoring, byte spans. Synchronous, with no I/O, network, async runtime or logging. |
+| [`scratee-log`](crates/scratee-log) | `cargo add scratee-log` | Log adapter: strips ANSI codes, timestamps, UUIDs, URLs and hex IDs, unwraps NDJSON (Splunk, Vercel, Cloudflare, Datadog, Docker), keeps failure windows, and runs the `logs` profile. Compiles to `wasm32`. |
+| [`scratee-pdf`](crates/scratee-pdf) | `cargo add scratee-pdf` | PDF adapter: reads page text with the pure-Rust `lopdf` parser, normalizes it, and extracts terms per page plus a document summary. Flags scanned PDFs instead of guessing. |
+| [`scratee`](crates/scratee-cli) (in `crates/scratee-cli`) | `cargo install scratee` | The `scratee` CLI for terminals and CI: files or folders in, JSON or JSONL out. |
+| [`scratee-mcp`](crates/scratee-mcp) | `cargo install scratee-mcp` | Local MCP server over `stdio` with `extract_text`, `extract_file` and `engine_info` tools, for Claude Code, Cursor and other agents. |
+| [`scratee-api`](crates/scratee-api) | [`Dockerfile`](Dockerfile) (not on crates.io) | Thin, stateless Axum HTTP API: `GET /health`, `POST /v1/extract`, `/v1/extract/log`, `/v1/extract/pdf`. Never logs request bodies or terms. |
+| [`scratee-wasm`](crates/scratee-wasm) | Built with `wasm-pack` (not on crates.io) | WebAssembly bindings that power the [live playground](https://scratee.scrapydev20.com) ([`apps/web`](apps/web)) and the VS Code extension ([`apps/vscode-ext`](apps/vscode-ext)). |
+
+Each crate's README documents its API, limits and error cases.
+
+### Library
+
+```rust
+let extractor = scratee_core::Extractor::default_tech()?; // build once, reuse
+let input = "Retry on `ECONNREFUSED` via `retryWithBackoff()`.";
+let result = extractor.extract(input);
+for term in &result.terms {
+    for span in &term.spans {
+        assert_eq!(input[span.start..span.end].to_ascii_lowercase(), term.normalized);
+    }
+}
+
+// Logs: the `logs` profile, with each term's input lines.
+let logs = scratee_core::Extractor::logs()?;
+let options = scratee_log::LogOptions { focus_failures: true, top_k: Some(10) };
+let log = scratee_log::extract_log_file(&logs, std::path::Path::new("build.log"), options)?;
+
+// PDFs: per-page terms plus a deduplicated document summary.
+let pdf = scratee_pdf::extract_pdf_file(std::path::Path::new("spec.pdf"), &extractor, Some(10))?;
+```
+
+### MCP server
+
+```bash
+claude mcp add scratee -- "$(which scratee-mcp)"
+```
+
+Cursor and other clients take the same shape in their `mcp.json`:
+`{ "mcpServers": { "scratee": { "command": "/absolute/path/to/scratee-mcp" } } }`.
+See [`crates/scratee-mcp`](crates/scratee-mcp) for tool arguments and limits.
+
+### HTTP API
+
+```bash
+docker build -t scratee-api . && docker run --rm -p 3000:3000 scratee-api
+
+curl -s localhost:3000/v1/extract/log -H 'content-type: application/json' \
+  -d '{"text": "ERROR upstream ERR_CONNECTION_RESET", "top_k": 10, "focus_failures": true}'
+```
+
+Bodies are capped at 2 MB (`/v1/extract`), 5 MB (`/v1/extract/log`) and
+10 MB (`/v1/extract/pdf`). There is no authentication, so put it behind your
+own gateway if you expose it. See [`crates/scratee-api`](crates/scratee-api).
+
+## What SCRATEE is not
+
+Knowing the boundaries tells you where it fits:
+
+- **Not an LLM.** No inference, embeddings, generated summaries or
+  definitions. It finds the terms; deciding what they mean is up to you or
+  your agent.
+- **No network calls.** The core, the adapters, the CLI, the WASM module and
+  the MCP server never open a connection. The HTTP API only answers requests.
+- **Not an AST parser.** It reads text, not syntax trees. Every `::` path is a
+  `function_symbol`, including enum variants and types, and code pulled in by
+  mdBook `{{#include}}` is never read.
+- **Not a dependency scanner (SCA).** It extracts the CVE IDs that appear in
+  your text. It does not read lockfiles, resolve dependency trees, or tell you
+  whether you are affected.
+- **Not a log platform.** No storage, search, retention or alerting. It turns
+  one log into a short, structured list.
+- **No OCR and no DOCX.** Input is UTF-8 Markdown or text, logs, or PDFs with
+  a text layer. Scanned PDFs are reported as `is_likely_scanned`.
+
+## Performance and known limitations
+
+On the `rust-lang/book` `src/` folder (112 files, 1.22 MB) on a laptop with an
+i7-11370H, the CLI processes the whole book in about 75 to 130 ms, and
+`extract` runs at about 37 to 42 MB/s on typical Markdown (about 30 MB/s on
+code-heavy input). Cost grows linearly with input size. Details and raw
+numbers are in [BENCHMARK.md](BENCHMARK.md).
+
+Known rough edges, also covered in BENCHMARK.md:
+
+- `String::new` and `String::new()` count as separate terms.
+- Some ordinary uppercase words become acronyms, such as SQL keywords.
+- Ranking is per document, so frequently repeated example names rank highly.
+- PDFs whose text is drawn one glyph at a time (some Chromium and Skia
+  exports) come out letter-spaced and yield few or no terms.
+
+## Development
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo bench -p scratee-core          # Criterion: 2 KB, 20 KB and 200 KB inputs
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules that keep output
+deterministic, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+Design background lives in [`spec.md`](spec.md) and
+[`design-decisions.md`](design-decisions.md) (architecture decision records).
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in this project by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.

@@ -1,0 +1,31 @@
+[package]
+# Published as `scratee`, so `cargo install scratee` installs the `scratee` binary.
+name = "scratee"
+description = "Deterministic CLI for technical term extraction from CI build logs, Markdown and PDF files, with exact UTF-8 byte spans and JSON output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["cli", "log-analysis", "term-extraction", "ci", "markdown"]
+categories = ["command-line-utilities", "text-processing", "development-tools::debugging"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[[bin]]
+name = "scratee"
+path = "src/main.rs"
+
+[dependencies]
+scratee-core.workspace = true
+scratee-pdf.workspace = true
+scratee-log.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }

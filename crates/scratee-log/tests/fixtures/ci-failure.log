@@ -1,0 +1,20 @@
+Started by GitHub push by octocat
+[Pipeline] Start of Pipeline
+[Pipeline] sh
+2026-12-13T17:52:01.123Z + npm ci
+2026-12-13T17:52:04.551Z added 1287 packages in 3s
+2026-12-13T17:52:05.002Z [36minfo[39m - Linting and checking validity of types...
+2026-12-13T17:52:09.874Z [31mFailed to compile.[39m
+2026-12-13T17:52:09.875Z ./src/lib/payments.ts:42:7
+2026-12-13T17:52:09.875Z [31mType error[39m: TS2322: Type 'string | undefined' is not assignable to type 'string'.
+2026-12-13T17:52:10.010Z [1m[31m✖[39m[22m build failed → exit code 1
+[Pipeline] }
+Commit 3f2a1b9c4d5e6f708192a3b4c5d6e7f809a1b2c3 · build 8c1d6e2f-0b4a-4c7e-9a51-2f8e7d6c5b4a
+{"timestamp":"2026-12-13T17:53:12.441Z","level":"error","message":"fetch failed: ERR_CONNECTION_RESET","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","edge_location":"SJC","requestId":"iad1::abc12-1765648392441-9f2c3d4e5f6a","stack":"TypeError: fetch failed\n    at node:internal/deps/undici/undici:13502:13\n    at async getPaymentIntent (/var/task/.next/server/app/api/checkout/route.js:1:2203)"}
+{"outcome":"exception","scriptName":"edge-router","exceptions":[{"name":"Error","message":"Network connection lost: ECONNREFUSED 10.0.3.7:5432"}],"logs":[{"message":["upstream timed out: ETIMEDOUT"],"level":"error"}],"eventTimestamp":1765648392441,"rayId":"8f2c1a9b3d4e5f60-SJC"}
+Dec 13 17:54:02 ip-10-0-3-7 kubelet[1123]: Container api in pod checkout-7d9f8 was [1mOOMKilled[0m (exit code 137, signal SIGKILL)
+Dec 13 17:54:05 ip-10-0-3-7 kubelet[1123]: Back-off restarting failed container; pod status CrashLoopBackOff
+Exception in thread "main" java.lang.NullPointerException: Cannot invoke "String.length()" because "name" is null
+	at com.acme.billing.InvoiceService.render(InvoiceService.java:88)
+See https://vercel.com/acme/checkout/deployments/dpl_8sF3kXyZ for details. Advisory CVE-2026-18421 (CWE-79) applies.
+##[error]Process completed with exit code 1.

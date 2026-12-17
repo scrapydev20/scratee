@@ -1,0 +1,32 @@
+[package]
+name = "scratee-pdf"
+description = "PDF adapter for scratee-core: page-scoped technical term extraction from PDF text layers, with a pure-Rust parser."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["pdf", "term-extraction", "text-extraction", "rag", "nlp"]
+categories = ["text-processing", "parser-implementations"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[features]
+# Programmatic PDF builders for tests in this and dependent crates. Not part
+# of the stable API; enable it only from `[dev-dependencies]`.
+fixtures = []
+
+[dependencies]
+scratee-core.workspace = true
+lopdf.workspace = true
+# Already in the tree via lopdf (pure-Rust miniz_oxide backend); used to
+# re-check FlateDecode streams that lopdf decodes to nothing.
+flate2.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Enables the `fixtures` feature for this crate's own integration tests.
+scratee-pdf = { path = ".", features = ["fixtures"] }
+serde_json.workspace = true

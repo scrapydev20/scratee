@@ -1,0 +1,64 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/scratee-core",
+    "crates/scratee-cli",
+    "crates/scratee-api",
+    "crates/scratee-pdf",
+    "crates/scratee-wasm",
+    "crates/scratee-mcp",
+    "crates/scratee-log",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scrapydev20/scratee"
+homepage = "https://scratee.scrapydev20.com"
+
+[workspace.dependencies]
+# Internal crates. `version` sits next to `path` so `cargo publish` can
+# rewrite each one to a crates.io dependency. Bump it with the workspace
+# version above.
+scratee-core = { version = "0.1.0", path = "crates/scratee-core" }
+scratee-log = { version = "0.1.0", path = "crates/scratee-log" }
+scratee-pdf = { version = "0.1.0", path = "crates/scratee-pdf" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+toml = "0.8"
+thiserror = "2"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+walkdir = "2"
+criterion = { version = "0.5", features = ["html_reports"] }
+# scratee-pdf only (pure Rust, no C/system libraries). Never add to scratee-core.
+# Default features (rayon, chrono clock) are not needed for text extraction.
+lopdf = { version = "0.48", default-features = false }
+flate2 = "1"
+# scratee-wasm only. Never add these to scratee-core.
+wasm-bindgen = "0.2.130"
+serde-wasm-bindgen = "0.6.5"
+# scratee-api only. Never add these to scratee-core.
+axum = "0.8.9"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal"] }
+tower-http = { version = "0.7.1", features = ["limit", "cors"] }
+tower = { version = "0.5", features = ["util"] }
+
+# Debug builds (and tests) run PDF parsing and zlib unoptimized, which makes
+# the PDF resource-limit tests slow. Optimize just these dependencies; release
+# builds are unaffected.
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.adler2]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.lopdf]
+opt-level = 3

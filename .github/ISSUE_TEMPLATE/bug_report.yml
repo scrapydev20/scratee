@@ -1,0 +1,84 @@
+name: Bug report
+description: A wrong, missing or misclassified term, a crash, or a surface (CLI, API, MCP, WASM) that misbehaves.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please **do not paste real CI logs, internal hostnames, tokens or customer data**: reduce the input to a few synthetic lines that still show the problem.
+        For a security problem, report it privately instead: see SECURITY.md.
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did it happen?
+      options:
+        - scratee CLI
+        - scratee-mcp (MCP server)
+        - scratee-api (HTTP)
+        - Web playground / scratee-wasm
+        - VS Code extension
+        - Library (scratee-core, scratee-log or scratee-pdf)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: input
+    attributes:
+      label: Input type
+      options:
+        - Log (.log or the logs profile)
+        - Markdown or text
+        - PDF
+        - Not input-specific
+    validations:
+      required: true
+
+  - type: textarea
+    id: input-sample
+    attributes:
+      label: Minimal input
+      description: The smallest synthetic input that reproduces the problem. For PDFs, attach the file if it is safe to share.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: command
+    attributes:
+      label: Command or call
+      placeholder: scratee extract build.log --focus-failures --top-k 20
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: For example, "`EIP-1559` should be a standard_id" or "`OOMKilled` on line 4 should be extracted".
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: The relevant part of the JSON output, or the full error message.
+      render: json
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `scratee --version`, or the crate version or commit.
+      placeholder: scratee 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: macOS 15 (Apple Silicon), Ubuntu 24.04, Windows 11, Chrome 140, ...

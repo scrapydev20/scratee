@@ -1,0 +1,198 @@
+{
+  "name": "scratee",
+  "displayName": "SCRATEE",
+  "description": "Local, deterministic technical-term extraction for Markdown, text and logs, powered by scratee-wasm.",
+  "version": "0.1.0",
+  "publisher": "scratee-local",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onLanguage:mdx",
+    "onLanguage:plaintext",
+    "onLanguage:log"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "scratee",
+          "title": "SCRATEE",
+          "icon": "media/scratee.svg"
+        }
+      ]
+    },
+    "views": {
+      "scratee": [
+        {
+          "id": "scratee.terms",
+          "name": "Terms"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "scratee.extract",
+        "title": "Extract Terms",
+        "category": "SCRATEE",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "scratee.toggleHighlights",
+        "title": "Toggle Highlights",
+        "category": "SCRATEE",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "scratee.triageLog",
+        "title": "Triage Active Log (Focus Failures)",
+        "category": "SCRATEE",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "scratee.copyCompactJson",
+        "title": "Copy Compact JSON for AI",
+        "category": "SCRATEE",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "scratee.reveal",
+        "title": "Reveal Term Occurrence",
+        "category": "SCRATEE"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "scratee.extract",
+          "when": "view == scratee.terms",
+          "group": "navigation@1"
+        },
+        {
+          "command": "scratee.toggleHighlights",
+          "when": "view == scratee.terms",
+          "group": "navigation@2"
+        },
+        {
+          "command": "scratee.copyCompactJson",
+          "when": "view == scratee.terms",
+          "group": "navigation@3"
+        },
+        {
+          "command": "scratee.triageLog",
+          "when": "view == scratee.terms",
+          "group": "navigation@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "scratee.reveal",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SCRATEE",
+      "properties": {
+        "scratee.topK": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "description": "Maximum number of ranked terms to extract per file."
+        },
+        "scratee.highlights.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Underline and tint extracted terms in the editor, colored by kind."
+        },
+        "scratee.maxFileSizeMB": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0.1,
+          "description": "Files larger than this are not extracted automatically, to keep the editor responsive."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "scratee.cveIdUnderline",
+        "description": "Underline for cve_id terms.",
+        "defaults": { "dark": "#F1707A", "light": "#C4314B", "highContrast": "#F1707A", "highContrastLight": "#C4314B" }
+      },
+      {
+        "id": "scratee.cveIdBackground",
+        "description": "Background tint for cve_id terms.",
+        "defaults": { "dark": "#F1707A1C", "light": "#C4314B12", "highContrast": "#00000000", "highContrastLight": "#00000000" }
+      },
+      {
+        "id": "scratee.standardIdUnderline",
+        "description": "Underline for standard_id terms.",
+        "defaults": { "dark": "#38BDF8", "light": "#0284C7", "highContrast": "#38BDF8", "highContrastLight": "#0284C7" }
+      },
+      {
+        "id": "scratee.standardIdBackground",
+        "description": "Background tint for standard_id terms.",
+        "defaults": { "dark": "#38BDF81C", "light": "#0284C712", "highContrast": "#00000000", "highContrastLight": "#00000000" }
+      },
+      {
+        "id": "scratee.errorCodeUnderline",
+        "description": "Underline for error_code terms.",
+        "defaults": { "dark": "#E5A54B", "light": "#B5650B", "highContrast": "#E5A54B", "highContrastLight": "#B5650B" }
+      },
+      {
+        "id": "scratee.errorCodeBackground",
+        "description": "Background tint for error_code terms.",
+        "defaults": { "dark": "#E5A54B1C", "light": "#B5650B12", "highContrast": "#00000000", "highContrastLight": "#00000000" }
+      },
+      {
+        "id": "scratee.functionSymbolUnderline",
+        "description": "Underline for function_symbol terms.",
+        "defaults": { "dark": "#6CB6FF", "light": "#1F6FB8", "highContrast": "#6CB6FF", "highContrastLight": "#1F6FB8" }
+      },
+      {
+        "id": "scratee.functionSymbolBackground",
+        "description": "Background tint for function_symbol terms.",
+        "defaults": { "dark": "#6CB6FF1C", "light": "#1F6FB812", "highContrast": "#00000000", "highContrastLight": "#00000000" }
+      },
+      {
+        "id": "scratee.identifierUnderline",
+        "description": "Underline for identifier terms.",
+        "defaults": { "dark": "#4EC9B0", "light": "#0E8A6E", "highContrast": "#4EC9B0", "highContrastLight": "#0E8A6E" }
+      },
+      {
+        "id": "scratee.identifierBackground",
+        "description": "Background tint for identifier terms.",
+        "defaults": { "dark": "#4EC9B01A", "light": "#0E8A6E10", "highContrast": "#00000000", "highContrastLight": "#00000000" }
+      },
+      {
+        "id": "scratee.acronymUnderline",
+        "description": "Underline for acronym terms.",
+        "defaults": { "dark": "#C792EA", "light": "#8A3FA0", "highContrast": "#C792EA", "highContrastLight": "#8A3FA0" }
+      },
+      {
+        "id": "scratee.acronymBackground",
+        "description": "Background tint for acronym terms.",
+        "defaults": { "dark": "#C792EA1A", "light": "#8A3FA010", "highContrast": "#00000000", "highContrastLight": "#00000000" }
+      }
+    ]
+  },
+  "scripts": {
+    "build:wasm": "sh scripts/build-wasm.sh",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "vscode:prepublish": "npm run compile",
+    "package": "npx --yes @vscode/vsce package --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "~1.85.0",
+    "typescript": "^5.6.0"
+  }
+}

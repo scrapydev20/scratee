@@ -1,0 +1,32 @@
+[package]
+name = "scratee-mcp"
+description = "Local Model Context Protocol (stdio) server that gives AI coding agents scratee's deterministic technical term extraction."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["mcp", "mcp-server", "ai-agents", "term-extraction", "stdio"]
+categories = ["development-tools", "text-processing", "command-line-utilities"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[[bin]]
+name = "scratee-mcp"
+path = "src/main.rs"
+
+[dependencies]
+scratee-core.workspace = true
+scratee-pdf.workspace = true
+scratee-log.workspace = true
+rmcp = { version = "3.10.0", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std", "signal"] }
+schemars = "1"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }
+rmcp = { version = "3.10.0", default-features = false, features = ["client", "transport-child-process"] }
+tokio = { version = "1.54.1", features = ["process"] }
