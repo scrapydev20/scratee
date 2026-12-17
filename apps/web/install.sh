@@ -4,7 +4,7 @@
 #   curl -fsSL https://scratee.scrapydev20.com/install.sh | sh
 #
 # Environment variables:
-#   SCRATEE_VERSION      Release tag to install, e.g. v0.1.0 (default: latest).
+#   SCRATEE_VERSION      Release tag to install, e.g. v0.2.0 (default: latest).
 #   SCRATEE_INSTALL_DIR  Where to put the binaries (default: $HOME/.local/bin).
 #
 # The script downloads one archive and SHA256SUMS.txt from

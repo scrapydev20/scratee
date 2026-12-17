@@ -9,13 +9,21 @@ use serde_json::Value;
 const WORKSPACE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const SAMPLE: &str = "./fixtures/sample-doc.md";
 
-/// Runs `scratee <args>` from the workspace root.
+/// Runs `scratee <args>` from the workspace root, with the color
+/// variables of the calling environment removed.
 fn scratee(args: &[&str]) -> Output {
-    match Command::new(env!("CARGO_BIN_EXE_scratee"))
-        .args(args)
-        .current_dir(WORKSPACE)
-        .output()
-    {
+    scratee_env(args, &[])
+}
+
+/// [`scratee`] with extra environment variables.
+fn scratee_env(args: &[&str], env: &[(&str, &str)]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scratee"));
+    command.args(args).current_dir(WORKSPACE);
+    for var in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "TERM"] {
+        command.env_remove(var);
+    }
+    command.envs(env.iter().copied());
+    match command.output() {
         Ok(out) => out,
         Err(e) => panic!("failed to run scratee: {e}"),
     }
@@ -86,7 +94,7 @@ fn extract_single_file_matches_spec_schema() {
         sorted,
         vec!["documents", "engine_version", "files_processed", "profile"]
     );
-    assert_eq!(v["engine_version"], "0.1.0");
+    assert_eq!(v["engine_version"], "0.2.0");
     assert_eq!(v["profile"], "default-tech");
     assert_eq!(v["files_processed"], 1);
 
@@ -211,7 +219,7 @@ fn jsonl_emits_one_self_contained_object_per_document() {
     assert_eq!(lines.len(), 2);
     for (line, name, term) in [(lines[0], "one.md", "RAG"), (lines[1], "two.md", "E0382")] {
         let v: Value = serde_json::from_str(line).unwrap_or_default();
-        assert_eq!(v["engine_version"], "0.1.0");
+        assert_eq!(v["engine_version"], "0.2.0");
         assert_eq!(v["profile"], "default-tech");
         assert!(v["path"].as_str().unwrap_or_default().ends_with(name));
         assert_eq!(v["terms"][0]["term"], term);
@@ -457,7 +465,7 @@ fn pdf_top_k_and_jsonl() {
         .collect();
     assert_eq!(lines.len(), 2);
     let pdf_line = &lines[0];
-    assert_eq!(pdf_line["engine_version"], "0.1.0");
+    assert_eq!(pdf_line["engine_version"], "0.2.0");
     assert_eq!(pdf_line["profile"], "default-tech");
     assert_eq!(pdf_line["format"], "pdf");
     assert_eq!(pdf_line["terms"].as_array().map(Vec::len), Some(1));
@@ -524,11 +532,12 @@ fn single_log_file_uses_logs_profile_and_scratee_log() {
     write(&file, CI_LOG.as_bytes());
 
     let v = json(&scratee(&["extract", arg(&file)]));
-    assert_eq!(v["profile"], "default-tech");
+    // The top-level profile is the one the only document used.
+    assert_eq!(v["profile"], "logs");
     assert_eq!(v["files_processed"], 1);
     let doc = &v["documents"][0];
     assert_eq!(doc["format"], "log");
-    assert_eq!(doc["profile"], "logs");
+    assert!(doc.get("profile").is_none(), "{doc}");
     assert_eq!(doc["total_lines"], 4);
     assert_eq!(doc["processed_lines"], 4);
     assert_eq!(doc["json_lines_detected"], 1);
@@ -580,10 +589,13 @@ fn directory_walk_includes_logs_with_markdown() {
         doc_paths(&v),
         vec![format!("{root}/a/ci.LOG"), format!("{root}/b.md")]
     );
+    // Two profiles in one run: the top level says so, and every document
+    // names its own.
+    assert_eq!(v["profile"], "mixed");
     assert_eq!(v["documents"][0]["format"], "log");
     assert_eq!(v["documents"][0]["profile"], "logs");
     assert!(v["documents"][1].get("format").is_none());
-    assert!(v["documents"][1].get("profile").is_none());
+    assert_eq!(v["documents"][1]["profile"], "default-tech");
 
     let out = scratee(&["extract", arg(&dir), "--jsonl"]);
     assert!(out.status.success(), "{}", stderr(&out));
@@ -695,4 +707,332 @@ fn log_output_is_byte_identical_and_tolerates_invalid_utf8() {
         .as_array()
         .is_some_and(|a| a.iter().any(|t| t["term"] == "EPIPE"));
     assert!(has_epipe);
+}
+
+// ---- span capping, table output, JSON export ------------------------------------
+
+/// A Markdown file where `RAG` occurs 8 times after multi-byte text and
+/// `TLS` once.
+fn repeated_terms_doc(name: &str) -> (PathBuf, String) {
+    let dir = scratch(name);
+    let file = dir.join("doc.md");
+    let text = "Café → données 🚀 TLS\n".to_owned() + &"RAG — é\n".repeat(8);
+    write(&file, text.as_bytes());
+    (file, text)
+}
+
+fn find_term<'a>(doc: &'a Value, term: &str) -> &'a Value {
+    let terms = doc["terms"].as_array();
+    match terms.and_then(|ts| ts.iter().find(|t| t["term"] == term)) {
+        Some(t) => t,
+        None => panic!("{term} missing from {doc}"),
+    }
+}
+
+fn spans_of(t: &Value) -> Vec<(usize, usize)> {
+    t["spans"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|s| {
+            let n = |k: &str| usize::try_from(s[k].as_u64().unwrap_or(0)).unwrap_or(0);
+            (n("start"), n("end"))
+        })
+        .collect()
+}
+
+#[test]
+fn spans_are_capped_by_default_with_exact_count() {
+    let (file, text) = repeated_terms_doc("cap-default");
+    let v = json(&scratee(&["extract", arg(&file)]));
+    let doc = &v["documents"][0];
+    let rag = find_term(doc, "RAG");
+    assert_eq!(rag["count"], 8);
+    assert_eq!(rag["spans_truncated"], true);
+    let spans = spans_of(rag);
+    assert_eq!(spans.len(), 5);
+    // The kept spans are the first five, and slice the file exactly.
+    let mut expected = Vec::new();
+    let mut from = 0;
+    while let Some(i) = text[from..].find("RAG").map(|i| i + from) {
+        expected.push((i, i + 3));
+        from = i + 3;
+    }
+    assert_eq!(spans, expected[..5]);
+    for (start, end) in spans {
+        assert_eq!(text.get(start..end), Some("RAG"));
+    }
+    // Uncapped terms omit the field entirely.
+    let tls = find_term(doc, "TLS");
+    assert!(tls.get("spans_truncated").is_none(), "{tls}");
+    assert_eq!(spans_of(tls).len(), 1);
+
+    let v = json(&scratee(&["extract", arg(&file), "--max-spans", "2"]));
+    let rag = find_term(&v["documents"][0], "RAG");
+    assert_eq!((spans_of(rag).len(), rag["count"].as_u64()), (2, Some(8)));
+}
+
+#[test]
+fn all_spans_keeps_every_span() {
+    let (file, text) = repeated_terms_doc("cap-all");
+    let out = scratee(&["extract", arg(&file), "--all-spans"]);
+    assert!(
+        !stdout(&out).contains("spans_truncated"),
+        "{}",
+        stdout(&out)
+    );
+    let v = json(&out);
+    let rag = find_term(&v["documents"][0], "RAG");
+    assert_eq!(rag["count"], 8);
+    let spans = spans_of(rag);
+    assert_eq!(spans.len(), 8);
+    assert!(spans.iter().all(|&(s, e)| text.get(s..e) == Some("RAG")));
+
+    let out = scratee(&["extract", arg(&file), "--all-spans", "--max-spans", "2"]);
+    assert!(!out.status.success());
+}
+
+#[test]
+fn log_lines_are_capped_with_spans() {
+    let dir = scratch("cap-log");
+    let file = dir.join("app.log");
+    let log: String = (1..=9)
+        .map(|i| format!("worker {i} failed: ECONNREFUSED\n"))
+        .collect();
+    write(&file, log.as_bytes());
+    let v = json(&scratee(&["extract", arg(&file)]));
+    let t = find_term(&v["documents"][0], "ECONNREFUSED");
+    assert_eq!(t["count"], 9);
+    assert_eq!(t["spans_truncated"], true);
+    assert_eq!(t["lines"], serde_json::json!([1, 2, 3, 4, 5]));
+    let v = json(&scratee(&["extract", arg(&file), "--all-spans"]));
+    let t = find_term(&v["documents"][0], "ECONNREFUSED");
+    assert_eq!(t["lines"].as_array().map(Vec::len), Some(9));
+}
+
+#[test]
+fn output_flag_writes_utf8_json_file() {
+    let (file, text) = repeated_terms_doc("export");
+    let dir = scratch("export-out");
+    let target = dir.join("result.json");
+    let out = scratee(&["extract", arg(&file), "-o", arg(&target)]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(out.stdout.is_empty(), "stdout: {}", stdout(&out));
+
+    let bytes = fs::read(&target).unwrap_or_default();
+    // UTF-8 without a BOM (never UTF-16), indented, newline-terminated.
+    assert!(
+        bytes.starts_with(b"{\n  \""),
+        "{:?}",
+        &bytes[..bytes.len().min(8)]
+    );
+    assert!(bytes.ends_with(b"}\n"));
+    let as_text = String::from_utf8(bytes.clone());
+    assert!(as_text.is_ok(), "not UTF-8");
+    let v: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    assert_eq!(v["files_processed"], 1);
+    let rag = find_term(&v["documents"][0], "RAG");
+    assert_eq!(rag["spans_truncated"], true);
+    assert_eq!(spans_of(rag).len(), 5);
+    for (s, e) in spans_of(rag) {
+        assert_eq!(text.get(s..e), Some("RAG"));
+    }
+
+    // One confirmation line on stderr, with the term count and size.
+    let err = stderr(&out);
+    assert_eq!(err.lines().count(), 1, "{err}");
+    let shown = arg(&target).replace('\\', "/");
+    assert!(
+        err.starts_with(&format!("Wrote 2 terms to {shown} (")),
+        "{err}"
+    );
+    assert!(
+        err.trim_end().ends_with(" B)") || err.trim_end().ends_with("KB)"),
+        "{err}"
+    );
+
+    // `--all-spans` applies to the file too, and `--format table` does not
+    // change what is written.
+    let out = scratee(&[
+        "extract",
+        arg(&file),
+        "--output",
+        arg(&target),
+        "--all-spans",
+        "--format",
+        "table",
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let v: Value =
+        serde_json::from_slice(&fs::read(&target).unwrap_or_default()).unwrap_or_default();
+    assert_eq!(spans_of(find_term(&v["documents"][0], "RAG")).len(), 8);
+
+    // An unwritable target fails cleanly.
+    let out = scratee(&[
+        "extract",
+        arg(&file),
+        "-o",
+        arg(&dir.join("missing/x.json")),
+    ]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).starts_with("error: cannot write"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn output_flag_with_jsonl_writes_lines() {
+    let dir = scratch("export-jsonl");
+    write(&dir.join("in/a.md"), b"RAG and TLS\n");
+    write(&dir.join("in/b.md"), b"Use `parseFlow()`.\n");
+    let target = dir.join("out.jsonl");
+    let out = scratee(&[
+        "extract",
+        arg(&dir.join("in")),
+        "--jsonl",
+        "-o",
+        arg(&target),
+    ]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = fs::read_to_string(&target).unwrap_or_default();
+    assert_eq!(text.lines().count(), 2, "{text}");
+    assert!(
+        stderr(&out).starts_with("Wrote 3 terms to "),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn json_format_never_emits_ansi() {
+    for args in [
+        vec!["extract", SAMPLE, "--format", "json", "--color", "always"],
+        vec!["extract", SAMPLE, "--json"],
+        vec!["extract", SAMPLE, "--pretty", "--color", "always"],
+        vec!["extract", SAMPLE, "--jsonl", "--color", "always"],
+    ] {
+        let out = scratee_env(&args, &[("CLICOLOR_FORCE", "1")]);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert!(!out.stdout.contains(&0x1b), "ANSI in {args:?}");
+        let first = stdout(&out)
+            .lines()
+            .next()
+            .map(str::to_owned)
+            .unwrap_or_default();
+        assert!(first.starts_with('{'), "{args:?}: {first}");
+    }
+}
+
+#[test]
+fn piped_auto_format_is_json() {
+    let out = scratee(&["extract", SAMPLE, "--format", "auto"]);
+    assert_eq!(out.stdout, scratee(&["extract", SAMPLE]).stdout);
+    assert!(json(&out)["documents"].is_array());
+}
+
+#[test]
+fn table_format_is_aligned_and_plain_when_piped() {
+    let out = scratee(&["extract", SAMPLE, "--format", "table", "--top-k", "3"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(!out.stdout.contains(&0x1b));
+    let text = stdout(&out);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[0],
+        "scratee 0.2.0 · fixtures/sample-doc.md · default-tech · 24 lines · 3 terms"
+    );
+    assert_eq!(lines[1], "");
+    assert!(lines[2].starts_with("#  term"), "{text}");
+    assert!(lines[3].starts_with("1  RAG "), "{text}");
+    assert!(lines[5].starts_with("3  CVE-2026-18421 "), "{text}");
+    // Columns line up: `kind` starts at the same column on every row.
+    let kind_col = lines[2].find("kind").unwrap_or(0);
+    for row in &lines[3..6] {
+        let col = ["acronym", "identifier", "cve_id"]
+            .iter()
+            .filter_map(|k| row.find(k))
+            .min()
+            .unwrap_or(usize::MAX);
+        assert_eq!(col, kind_col, "{row}");
+    }
+    assert!(
+        text.trim_end()
+            .ends_with("pass --json to pipe or -o result.json to export")
+    );
+    // No borders or box drawing.
+    assert!(!text.contains('│') && !text.contains('─') && !text.contains('|'));
+
+    // Without --top-k the table lists the top 20 and says how many remain.
+    let text = stdout(&scratee(&["extract", SAMPLE, "--format", "table"]));
+    assert!(text.contains("· 22 terms"), "{text}");
+    assert!(
+        text.contains("… 2 more (--top-k 22 to list them)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn table_colors_follow_color_flag_and_env() {
+    let colored = |args: &[&str], env: &[(&str, &str)]| {
+        let mut full = vec!["extract", SAMPLE, "--format", "table", "--top-k", "2"];
+        full.extend_from_slice(args);
+        let out = scratee_env(&full, env);
+        assert!(out.status.success(), "{}", stderr(&out));
+        out.stdout.contains(&0x1b)
+    };
+    assert!(!colored(&[], &[]), "piped auto has no color");
+    assert!(colored(&[], &[("CLICOLOR_FORCE", "1")]));
+    assert!(!colored(&[], &[("CLICOLOR_FORCE", "1"), ("NO_COLOR", "1")]));
+    assert!(!colored(&[], &[("NO_COLOR", "1")]));
+    assert!(colored(&["--color", "always"], &[]));
+    assert!(!colored(&["--color", "never"], &[("CLICOLOR_FORCE", "1")]));
+
+    // NO_COLOR output is the plain table, byte for byte.
+    let plain = scratee_env(
+        &["extract", SAMPLE, "--format", "table"],
+        &[("CLICOLOR_FORCE", "1"), ("NO_COLOR", "1")],
+    );
+    let never = scratee(&["extract", SAMPLE, "--format", "table", "--color", "never"]);
+    assert_eq!(plain.stdout, never.stdout);
+}
+
+#[test]
+fn table_rejects_json_only_flags() {
+    for flag in ["--pretty", "--jsonl"] {
+        let out = scratee(&["extract", SAMPLE, "--format", "table", flag]);
+        assert!(!out.status.success(), "{flag}");
+        assert!(stderr(&out).contains("--format table"), "{}", stderr(&out));
+    }
+}
+
+#[test]
+fn table_handles_logs_pdfs_and_empty_directories() {
+    let dir = scratch("table-mixed");
+    write(&dir.join("a/ci.log"), CI_LOG.as_bytes());
+    write(&dir.join("b.md"), b"RAG with TLS\n");
+    write(
+        &dir.join("c.pdf"),
+        &pdf(scratee_pdf::fixtures::text_pdf(&["RAG BM25", "TLS"])),
+    );
+    let text = stdout(&scratee(&["extract", arg(&dir), "--format", "table"]));
+    assert!(text.contains("a/ci.log · logs · 4 lines · "), "{text}");
+    assert!(
+        text.contains("b.md · default-tech · 1 line · 2 terms"),
+        "{text}"
+    );
+    assert!(
+        text.contains("c.pdf · default-tech · 2 pages · 3 terms"),
+        "{text}"
+    );
+
+    let empty = scratch("table-empty");
+    let out = scratee(&["extract", arg(&empty), "--format", "table"]);
+    assert!(out.status.success());
+    assert_eq!(
+        stdout(&out).trim_end(),
+        "scratee 0.2.0 · default-tech · no files"
+    );
 }

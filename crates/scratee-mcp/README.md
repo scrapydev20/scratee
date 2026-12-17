@@ -49,8 +49,8 @@ For Claude Code, you can also run
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| `extract_text` | `text` (≤ 2 MiB), `top_k?` | `ExtractionResult` JSON |
-| `extract_file` | `path`, `top_k?`, `focus_failures?` | `ExtractionResult` for `.md`/`.mdx`/`.txt` (≤ 2 MiB, UTF-8); `PdfExtractionResult` for `.pdf` (≤ 10 MiB); `LogExtractionResult` for `.log` (≤ 5 MiB, `logs` profile) |
+| `extract_text` | `text` (≤ 2 MiB), `top_k?`, `all_spans?` | `ExtractionResult` JSON |
+| `extract_file` | `path`, `top_k?`, `focus_failures?`, `all_spans?` | `ExtractionResult` for `.md`/`.mdx`/`.txt` (≤ 2 MiB, UTF-8); `PdfExtractionResult` for `.pdf` (≤ 10 MiB); `LogExtractionResult` for `.log` (≤ 5 MiB, `logs` profile) |
 | `engine_info` | none | `{ engine_version, profile, log_profile, supported_extensions }` |
 
 * `top_k` keeps the top-ranked terms only (for PDFs: per page and in the
@@ -58,10 +58,19 @@ For Claude Code, you can also run
 * Spans are UTF-8 byte offsets into the input text (or into each PDF page's
   normalized text, or the normalized log text). Log terms also list their
   1-indexed `lines` in the file.
+* To keep responses small, each term lists only its first 5 `spans` (and,
+  for logs, `lines`). `count` stays exact, and a capped term carries
+  `"spans_truncated": true` (the field is absent otherwise). Pass
+  `"all_spans": true` for every span; the result is then byte-identical to
+  the library's `ExtractionResult`, `PdfExtractionResult` or
+  `LogExtractionResult`. PDF summary terms list `pages` and are never
+  capped.
 * `.log` files are CI/CD, build or platform logs: ANSI colors, timestamps,
-  UUIDs, URLs and hex IDs are stripped, and NDJSON lines are reduced to their
-  message/error/stack payloads. `focus_failures: true` keeps only failure
-  lines and 3 lines of context around each. Invalid UTF-8 in a log is
+  syslog and Android logcat framing, UUIDs, URLs and hex IDs are stripped,
+  and NDJSON lines are reduced to their message/error/stack payloads.
+  `focus_failures: true` keeps only failure lines (logcat `E`/`F` severity
+  or a failure marker) and 3 lines of context around each. Terms on failure
+  lines and error codes rank above identifiers that only repeat nearby. Invalid UTF-8 in a log is
   replaced rather than rejected.
 * Bad input (too large, missing file, unsupported extension, invalid UTF-8,
   corrupt or encrypted PDF) returns a JSON-RPC `-32602` invalid-params error.

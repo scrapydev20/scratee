@@ -41,10 +41,21 @@ I/O, network, async runtime or logging.
    | 3 | `error_code` | `E0382`, `ERR_CONNECTION_RESET`, `ECONNREFUSED`, `HTTP_503`, plus the profile's `[error_codes]` rules |
    | 4 | `function_symbol` | `parseFlow()`, `pkg.method()`, `std::mem::drop` |
    | 5 | `identifier` | `snake_case`, `camelCase`, `PascalCase`, `SCREAMING_SNAKE_CASE` |
-   | 6 | `acronym` | `RAG`, `BM25`, `TLS`, `L2` (2–6 uppercase alphanumerics) |
+   | 6 | `acronym` | `RAG`, `BM25`, `TLS`, `L2` (2–6 uppercase alphanumerics), and dotted `R.A.M`, `I.E.E.E` |
+
+   Acronyms skip the profile's stopwords plus a built-in list
+   (`ACRONYM_STOPWORDS`) of shouted header and log words (`FILTER`,
+   `SMART`, `REPORT`, `STATUS`, `TOTAL`, `INFO`, `NULL`, …) and Roman
+   numerals (`II` to `VIII`). A dotted acronym needs 3+ single capital
+   letters (`R.A.M.`, `C.P.U.`), or is one of `A.I`, `I.O`, `U.S`; author
+   initials such as `J.R.` and lowercase forms such as `e.g.` are not
+   acronyms. A sentence-ending `.` is never part of the span.
 
 3. **Score and rank** (`scorer.rs`). Occurrences are grouped by
-   `(normalized, kind)` and scored as follows:
+   `(normalized, kind)`, where `normalized` is the ASCII-lowercased text
+   (`matchers::normalize_term`; dotted acronyms also drop their dots, so
+   `R.A.M.` and `RAM` are one term, `ram`, whose spans still cover each
+   exact spelling). Groups are scored as follows:
 
    ```text
    raw   = kind_weight(kind) * (1 + ln(count)) * max_context_boost
@@ -130,7 +141,7 @@ Example `ExtractionResult` (real output for
 
 ```json
 {
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "profile": "default-tech",
   "input_bytes": 95,
   "terms": [
@@ -173,7 +184,7 @@ unknown keys are rejected):
 
 ```toml
 name = "my-profile"
-version = "0.1.0"
+version = "0.2.0"
 
 [limits]            # counted in characters
 min_identifier_len = 3
@@ -212,7 +223,8 @@ pascal_suffixes = ["Error"]          # e.g. TypeError
 - **Exact byte spans.** For every span the crate produces,
   `&input[span.start..span.end]` is the token. Both offsets fall on `char`
   boundaries, including in multi-byte UTF-8 input (`é`, `—`, `🚀`).
-  Lowercasing `input[span]` with ASCII rules always gives `term.normalized`.
+  Lowercasing `input[span]` with ASCII rules always gives `term.normalized`,
+  after removing the dots of a dotted acronym (`R.A.M` → `ram`).
 - **Deterministic.** The same `(input, profile)` always gives the same output.
   Aggregation uses `BTreeMap` and `BTreeSet`, never hash order, and scores
   are rounded to 6 decimal places so platform differences in `ln` cannot

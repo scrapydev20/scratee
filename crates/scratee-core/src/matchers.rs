@@ -13,9 +13,30 @@
 //!    `mod::func`, `scratee_core::extract()`
 //! 5. [`TermKind::Identifier`]: `snake_case`, `camelCase`, `PascalCase`,
 //!    `SCREAMING_SNAKE_CASE`
-//! 6. [`TermKind::Acronym`]: 2–6 uppercase alphanumerics, e.g. `RAG`, `BM25`
+//! 6. [`TermKind::Acronym`]: 2–6 uppercase alphanumerics, e.g. `RAG`, `BM25`,
+//!    or a dotted acronym such as `R.A.M` or `I.E.E.E` (see below)
 //!
 //! All patterns are ASCII-only (`[0-9]`, never Unicode `\d`).
+//!
+//! # Acronym filtering
+//!
+//! Besides the profile's `[stopwords] acronyms`, every all-caps token is
+//! checked (ASCII-lowercased) against [`ACRONYM_STOPWORDS`]: shouted header
+//! and log words (`FILTER`, `SMART`, `REPORT`, `STATUS`, …) and Roman
+//! numerals (`II`, `III`, `IV`, …), which are never technical terms.
+//!
+//! # Dotted acronyms
+//!
+//! The tokenizer keeps `R.A.M.` together as the token `R.A.M` (a trailing
+//! `.` is never part of a token, so a sentence-ending period stays outside
+//! the span). Such a token is an acronym when it has **3 or more**
+//! `.`-separated segments that are each a single ASCII uppercase letter, or
+//! when it is one of the 2-letter forms in [`DOTTED_PAIRS`] (`A.I`, `I.O`,
+//! `U.S`). Two-letter initials such as `J.R` or `D.A` (PDF author names),
+//! lowercase forms (`e.g`, `i.e`, `a.b.c`), and mixed or digit forms
+//! (`v1.0.2`, `System.IO`) are rejected. [`normalize_term`] drops the dots,
+//! so `R.A.M` and `RAM` merge into one term (`ram`) while every span still
+//! covers the exact source text.
 //!
 //! # Prose filtering
 //!
@@ -83,7 +104,7 @@ impl Matchers {
             Some(TermKind::FunctionSymbol)
         } else if self.is_identifier(text, profile) {
             Some(TermKind::Identifier)
-        } else if is_acronym(text, profile) {
+        } else if is_acronym(text, profile) || is_dotted_acronym(text, profile) {
             Some(TermKind::Acronym)
         } else {
             None
@@ -271,9 +292,59 @@ fn is_pascal_case(text: &str) -> bool {
     uppers >= 2 && lowers >= 1 && !plural_acronym
 }
 
+/// Uppercase words that are never acronyms, compared ASCII-lowercased:
+/// header, report and log-level words that PDFs and logs often print in
+/// capitals, and Roman numerals. Applied on top of the profile's
+/// `[stopwords] acronyms`. Sorted for `binary_search`.
+pub const ACRONYM_STOPWORDS: &[&str] = &[
+    "abstract",
+    "attempt",
+    "debug",
+    "error",
+    "false",
+    "figure",
+    "filter",
+    "ii",
+    "iii",
+    "index",
+    "info",
+    "iv",
+    "none",
+    "note",
+    "null",
+    "possible",
+    "references",
+    "report",
+    "section",
+    "smart",
+    "status",
+    "table",
+    "total",
+    "trace",
+    "true",
+    "van",
+    "vi",
+    "vii",
+    "viii",
+    "warn",
+];
+
+/// The only 2-segment dotted forms accepted as acronyms. Other pairs, such
+/// as the author initials `J.R` and `D.A` in PDF bibliographies, are not.
+pub const DOTTED_PAIRS: &[&str] = &["A.I", "I.O", "U.S"];
+
+/// Whether the ASCII-lowercased `text` is in [`ACRONYM_STOPWORDS`].
+fn is_stop_acronym(text: &str) -> bool {
+    text.len() <= 10
+        && ACRONYM_STOPWORDS
+            .binary_search(&text.to_ascii_lowercase().as_str())
+            .is_ok()
+}
+
 /// Matcher 6: uppercase ASCII letters and digits with at least one letter,
-/// length within the profile's acronym limits, and not an acronym stopword.
-/// Two-character letter+digit codes must be in [`TWO_CHAR_CODES`].
+/// length within the profile's acronym limits, and neither a profile
+/// acronym stopword nor in [`ACRONYM_STOPWORDS`]. Two-character letter+digit
+/// codes must be in [`TWO_CHAR_CODES`].
 fn is_acronym(text: &str, profile: &Profile) -> bool {
     let bytes = text.as_bytes();
     let limits = &profile.limits;
@@ -290,6 +361,51 @@ fn is_acronym(text: &str, profile: &Profile) -> bool {
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
         && bytes.iter().any(u8::is_ascii_uppercase)
         && !profile.stopwords.acronyms.contains(text)
+        && !is_stop_acronym(text)
+}
+
+/// Matcher 6, dotted form: `R.A.M`, `C.P.U`, `I.E.E.E` (3+ single uppercase
+/// letters joined by `.`) or a [`DOTTED_PAIRS`] entry. At most one trailing
+/// `.` is ignored. The letters, joined, must fit the profile's acronym
+/// length limits and must not be a stopword; [`DOTTED_PAIRS`] entries skip
+/// the profile stopwords, since `U.S` is not the English word `US`.
+#[must_use]
+pub fn is_dotted_acronym(text: &str, profile: &Profile) -> bool {
+    let stripped = text.strip_suffix('.').unwrap_or(text);
+    if !stripped.contains('.') {
+        return false;
+    }
+    let pair = DOTTED_PAIRS.contains(&stripped);
+    let mut letters = 0usize;
+    for segment in stripped.split('.') {
+        match segment.as_bytes() {
+            [b] if b.is_ascii_uppercase() => letters += 1,
+            _ => return false,
+        }
+    }
+    if !(pair || letters >= 3) {
+        return false;
+    }
+    let joined: String = stripped.chars().filter(|&c| c != '.').collect();
+    let limits = &profile.limits;
+    (limits.min_acronym_len..=limits.max_acronym_len).contains(&letters)
+        && !is_stop_acronym(&joined)
+        && (pair || !profile.stopwords.acronyms.contains(&joined))
+}
+
+/// The normalized (grouping and metadata) form of a token classified as
+/// `kind`: ASCII-lowercased, and for acronyms without dots, so the dotted
+/// `R.A.M` and plain `RAM` both normalize to `ram`.
+#[must_use]
+pub fn normalize_term(text: &str, kind: TermKind) -> String {
+    if kind == TermKind::Acronym && text.contains('.') {
+        text.chars()
+            .filter(|&c| c != '.')
+            .map(|c| c.to_ascii_lowercase())
+            .collect()
+    } else {
+        text.to_ascii_lowercase()
+    }
 }
 
 #[cfg(test)]
@@ -600,6 +716,111 @@ mod tests {
             ("TypeError", Some(Identifier)),
             ("SIGKILL", None),
         ]);
+    }
+
+    #[test]
+    fn shouted_header_words_and_roman_numerals_are_not_acronyms() {
+        check(&[
+            ("FILTER", None),
+            ("SMART", None),
+            ("VAN", None),
+            ("REPORT", None),
+            ("STATUS", None),
+            ("TOTAL", None),
+            ("INDEX", None),
+            ("TABLE", None),
+            ("NULL", None),
+            ("NONE", None),
+            ("DEBUG", None),
+            ("TRACE", None),
+            ("II", None),
+            ("III", None),
+            ("IV", None),
+            ("VI", None),
+            ("VII", None),
+            ("VIII", None),
+            // Real acronyms are unaffected.
+            ("RAM", Some(Acronym)),
+            ("CPU", Some(Acronym)),
+            ("SIMD", Some(Acronym)),
+            ("FPU", Some(Acronym)),
+        ]);
+        // The built-in list applies with a custom profile too, and to
+        // longer words once a profile allows longer acronyms.
+        let (m, mut p) = setup();
+        p.stopwords.acronyms.clear();
+        p.limits.max_acronym_len = 12;
+        for word in [
+            "FILTER",
+            "POSSIBLE",
+            "ATTEMPT",
+            "ABSTRACT",
+            "REFERENCES",
+            "III",
+        ] {
+            assert_eq!(m.classify(word, &p), None, "{word}");
+        }
+        assert_eq!(m.classify("KUBERNETES", &p), Some(Acronym));
+    }
+
+    #[test]
+    fn acronym_stopword_table_is_sorted_lowercase_and_unique() {
+        assert!(ACRONYM_STOPWORDS.windows(2).all(|w| w[0] < w[1]));
+        assert!(
+            ACRONYM_STOPWORDS
+                .iter()
+                .all(|w| w.bytes().all(|b| b.is_ascii_lowercase()))
+        );
+    }
+
+    #[test]
+    fn dotted_acronyms() {
+        check(&[
+            ("R.A.M", Some(Acronym)),
+            ("R.A.M.", Some(Acronym)),
+            ("C.P.U.", Some(Acronym)),
+            ("I.E.E.E.", Some(Acronym)),
+            ("I.E.E.E", Some(Acronym)),
+            ("A.I", Some(Acronym)),
+            ("I.O", Some(Acronym)),
+            ("U.S.", Some(Acronym)),
+            // Two-letter author initials are not acronyms.
+            ("J.R", None),
+            ("J.R.", None),
+            ("D.A.", None),
+            // Lowercase, mixed and digit forms.
+            ("e.g", None),
+            ("i.e.", None),
+            ("a.b.c", None),
+            ("A.b.C", None),
+            ("v1.0.2", None),
+            ("V.1.2", None),
+            ("System.IO", None),
+            ("AB.CD.EF", None),
+            // Malformed dots.
+            ("R..A.M", None),
+            ("R.A.M..", None),
+            (".R.A.M", None),
+            // Dotted Roman numerals and over-long chains.
+            ("I.I.I", None),
+            ("V.I.I", None),
+            ("A.B.C.D.E.F.G", None),
+        ]);
+        let (_, p) = setup();
+        assert!(is_dotted_acronym("U.S", &p), "allowlisted despite `US`");
+        assert!(!is_dotted_acronym("RAM", &p));
+    }
+
+    #[test]
+    fn normalize_term_drops_dots_only_for_acronyms() {
+        assert_eq!(normalize_term("R.A.M", Acronym), "ram");
+        assert_eq!(normalize_term("RAM", Acronym), "ram");
+        assert_eq!(normalize_term("I.E.E.E", Acronym), "ieee");
+        assert_eq!(
+            normalize_term("pkg.method()", FunctionSymbol),
+            "pkg.method()"
+        );
+        assert_eq!(normalize_term("PutObject", Identifier), "putobject");
     }
 
     #[test]

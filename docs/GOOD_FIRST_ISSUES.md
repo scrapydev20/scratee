@@ -137,7 +137,7 @@ request could add one without CI noticing.
 **Labels:** `good first issue`, `docs`
 
 **Context.** The README and the website show
-`scratee extract build.log --focus-failures ... > triage.json` in CI, and
+`scratee extract build.log --focus-failures ... -o triage.json` in CI, and
 the website appends the raw JSON to `$GITHUB_STEP_SUMMARY`. Raw JSON renders
 as one unreadable paragraph in the job summary. A Markdown table of term,
 kind and line numbers would be far more useful.
@@ -150,7 +150,7 @@ kind and line numbers would be far more useful.
    verify against real output:
 
    ```bash
-   scratee extract build.log --focus-failures --top-k 20 > triage.json
+   scratee extract build.log --focus-failures --top-k 20 -o triage.json
    {
      echo "### Build failure: top terms"
      echo

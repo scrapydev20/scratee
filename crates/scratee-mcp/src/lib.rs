@@ -14,6 +14,11 @@
 //!   with the embedded `logs` profile.
 //! * `engine_info`: engine version, profiles and supported extensions.
 //!
+//! Each term's `spans` (and, for logs, `lines`) are capped at
+//! [`output::DEFAULT_MAX_SPANS`] entries; `count` stays exact and a capped
+//! term carries `"spans_truncated": true`. Pass `"all_spans": true` to
+//! either extraction tool for the full arrays.
+//!
 //! The extractors are built once and shared by every call. File reads,
 //! extraction and PDF parsing run on Tokio's blocking pool.
 //!
@@ -32,6 +37,10 @@ use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabiliti
 use rmcp::{ErrorData, ServerHandler, schemars, tool, tool_router};
 use scratee_core::{ExtractionResult, Extractor};
 use serde::{Deserialize, Serialize};
+
+pub mod output;
+
+use output::{CoreView, DEFAULT_MAX_SPANS, LogView, PdfView};
 
 /// Maximum `extract_text` input, and maximum `.md`/`.mdx`/`.txt` file size:
 /// 2 MiB.
@@ -69,6 +78,18 @@ pub struct ExtractTextParams {
     )]
     #[serde(default)]
     pub top_k: Option<usize>,
+    /// Return every span of every term instead of the first 5.
+    #[schemars(description = ALL_SPANS_DESCRIPTION)]
+    #[serde(default)]
+    pub all_spans: Option<bool>,
+}
+
+/// Schema description of the `all_spans` parameter.
+const ALL_SPANS_DESCRIPTION: &str = "Optional. By default each term lists only its first 5 spans (and, for logs, lines); count stays exact and a capped term has \"spans_truncated\": true. Set true to return every span. Default false.";
+
+/// The span cap for an `all_spans` argument.
+fn span_cap(all_spans: Option<bool>) -> Option<usize> {
+    (!all_spans.unwrap_or(false)).then_some(DEFAULT_MAX_SPANS)
 }
 
 /// `extract_file` arguments.
@@ -92,6 +113,10 @@ pub struct ExtractFileParams {
     )]
     #[serde(default)]
     pub focus_failures: Option<bool>,
+    /// Return every span (and line) of every term instead of the first 5.
+    #[schemars(description = ALL_SPANS_DESCRIPTION)]
+    #[serde(default)]
+    pub all_spans: Option<bool>,
 }
 
 /// `engine_info` result.
@@ -177,7 +202,7 @@ impl ScrateeMcp {
 impl ScrateeMcp {
     /// Extracts technical terms from inline text.
     #[tool(
-        description = "Extract ranked technical terms (CVE IDs, error codes, function symbols, identifiers, acronyms) from Markdown or plain text. Deterministic. Returns an ExtractionResult JSON object: { engine_version, profile, input_bytes, terms: [{ term, normalized, kind, score, count, spans: [{ start, end }] }], metadata_tags }. Spans are UTF-8 byte offsets into the input text. Input is limited to 2 MiB."
+        description = "Extract ranked technical terms (CVE IDs, error codes, function symbols, identifiers, acronyms) from Markdown or plain text. Deterministic. Returns an ExtractionResult JSON object: { engine_version, profile, input_bytes, terms: [{ term, normalized, kind, score, count, spans: [{ start, end }], spans_truncated? }], metadata_tags }. Spans are UTF-8 byte offsets into the input text; each term lists its first 5 spans unless all_spans is true. Input is limited to 2 MiB."
     )]
     pub async fn extract_text(
         &self,
@@ -185,12 +210,17 @@ impl ScrateeMcp {
     ) -> Result<CallToolResult, ErrorData> {
         check_size(params.text.len(), MAX_TEXT_BYTES)?;
         let extractor = Arc::clone(&self.extractor);
-        run_blocking(move || to_json(&extract_core(&extractor, &params.text, params.top_k))).await
+        let cap = span_cap(params.all_spans);
+        run_blocking(move || {
+            let result = extract_core(&extractor, &params.text, params.top_k);
+            to_json(&CoreView::new(&result, cap))
+        })
+        .await
     }
 
     /// Extracts technical terms from a local file.
     #[tool(
-        description = "Extract ranked technical terms from a local file. .md, .mdx and .txt files (UTF-8, at most 2 MiB) return an ExtractionResult JSON object with spans as UTF-8 byte offsets into the file's text. .pdf files (at most 10 MiB) return a PdfExtractionResult JSON object: { engine_version, profile, pages: [{ page_number, input_bytes, terms, metadata_tags }], summary: { total_pages, pages_with_text, input_bytes, is_likely_scanned, warnings, terms: [{ term, normalized, kind, score, count, pages }], metadata_tags } }, where page spans index each page's normalized text. .log files (CI/CD, build or platform logs, at most 5 MiB; ANSI colors and NDJSON lines are handled) use the logs profile and return a LogExtractionResult JSON object: { engine_version, profile, total_lines, processed_lines, json_lines_detected, ansi_stripped, input_bytes, normalized_bytes, terms: [{ term, normalized, kind, score, count, spans, lines }], metadata_tags }, where spans index the normalized log text and lines are 1-indexed lines of the file. Other extensions are rejected."
+        description = "Extract ranked technical terms from a local file. .md, .mdx and .txt files (UTF-8, at most 2 MiB) return an ExtractionResult JSON object with spans as UTF-8 byte offsets into the file's text. .pdf files (at most 10 MiB) return a PdfExtractionResult JSON object: { engine_version, profile, pages: [{ page_number, input_bytes, terms, metadata_tags }], summary: { total_pages, pages_with_text, input_bytes, is_likely_scanned, warnings, terms: [{ term, normalized, kind, score, count, pages }], metadata_tags } }, where page spans index each page's normalized text. Each term lists its first 5 spans (and lines) unless all_spans is true; count stays exact and capped terms have spans_truncated: true. .log files (CI/CD, build or platform logs, at most 5 MiB; ANSI colors and NDJSON lines are handled) use the logs profile and return a LogExtractionResult JSON object: { engine_version, profile, total_lines, processed_lines, json_lines_detected, ansi_stripped, input_bytes, normalized_bytes, terms: [{ term, normalized, kind, score, count, spans, lines }], metadata_tags }, where spans index the normalized log text and lines are 1-indexed lines of the file. Other extensions are rejected."
     )]
     pub async fn extract_file(
         &self,
@@ -207,6 +237,7 @@ impl ScrateeMcp {
                 &extractors.1,
                 Path::new(&params.path),
                 options,
+                span_cap(params.all_spans),
             )
         })
         .await
@@ -263,13 +294,15 @@ fn extract_core(extractor: &Extractor, text: &str, top_k: Option<usize>) -> Extr
     result
 }
 
-/// The synchronous body of `extract_file`. `options.top_k` applies to
-/// every file kind; `options.focus_failures` to `.log` files only.
+/// The synchronous body of `extract_file`. `options.top_k` and `cap` (the
+/// span cap) apply to every file kind; `options.focus_failures` to `.log`
+/// files only.
 fn extract_file_blocking(
     extractor: &Extractor,
     log_extractor: &Extractor,
     path: &Path,
     options: scratee_log::LogOptions,
+    cap: Option<usize>,
 ) -> Result<String, ErrorData> {
     let top_k = options.top_k;
     let Some(kind) = FileKind::from_path(path) else {
@@ -286,7 +319,7 @@ fn extract_file_blocking(
         FileKind::Text => {
             let text = String::from_utf8(bytes)
                 .map_err(|_| ErrorData::invalid_params("file is not valid UTF-8 text", None))?;
-            to_json(&extract_core(extractor, &text, top_k))
+            to_json(&CoreView::new(&extract_core(extractor, &text, top_k), cap))
         }
         FileKind::Pdf => {
             // `ScrateePdfError` messages never contain document text or paths.
@@ -297,14 +330,14 @@ fn extract_file_blocking(
                     }
                     other => ErrorData::invalid_params(other.to_string(), None),
                 })?;
-            to_json(&result)
+            to_json(&PdfView::new(&result, cap))
         }
         FileKind::Log => {
             // Logs often hold stray bytes: decode lossily rather than fail.
             // `ScrateeLogError` messages never contain log text or paths.
             let result = scratee_log::extract_log_bytes(log_extractor, &bytes, options)
                 .map_err(|_| ErrorData::internal_error("extraction failed", None))?;
-            to_json(&result)
+            to_json(&LogView::new(&result, cap))
         }
     }
 }
@@ -404,10 +437,19 @@ mod tests {
     }
 
     async fn text(text: &str, top_k: Option<usize>) -> Result<CallToolResult, ErrorData> {
+        text_spans(text, top_k, None).await
+    }
+
+    async fn text_spans(
+        text: &str,
+        top_k: Option<usize>,
+        all_spans: Option<bool>,
+    ) -> Result<CallToolResult, ErrorData> {
         server()
             .extract_text(Parameters(ExtractTextParams {
                 text: text.to_owned(),
                 top_k,
+                all_spans,
             }))
             .await
     }
@@ -421,11 +463,21 @@ mod tests {
         top_k: Option<usize>,
         focus_failures: Option<bool>,
     ) -> Result<CallToolResult, ErrorData> {
+        file_spans(path, top_k, focus_failures, None).await
+    }
+
+    async fn file_spans(
+        path: &Path,
+        top_k: Option<usize>,
+        focus_failures: Option<bool>,
+        all_spans: Option<bool>,
+    ) -> Result<CallToolResult, ErrorData> {
         server()
             .extract_file(Parameters(ExtractFileParams {
                 path: path.to_string_lossy().into_owned(),
                 top_k,
                 focus_failures,
+                all_spans,
             }))
             .await
     }
@@ -716,6 +768,75 @@ mod tests {
         assert_eq!(FileKind::from_path(Path::new("b.png")), None);
         assert_eq!(FileKind::from_path(Path::new("README")), None);
         assert_eq!(FileKind::from_path(Path::new("")), None);
+    }
+
+    /// `RAG` 8 times after multi-byte text, `TLS` once.
+    fn repeated() -> String {
+        format!("Café ☕ TLS {}", "RAG → ".repeat(8))
+    }
+
+    #[tokio::test]
+    async fn extract_text_caps_spans_by_default() {
+        let input = repeated();
+        let v: serde_json::Value = parse(&ok(text(&input, None).await));
+        let rag = &v["terms"][0];
+        assert_eq!(rag["term"], "RAG");
+        assert_eq!(rag["count"], 8);
+        assert_eq!(rag["spans_truncated"], true);
+        let spans = rag["spans"].as_array().cloned().unwrap_or_default();
+        assert_eq!(spans.len(), DEFAULT_MAX_SPANS);
+        for s in &spans {
+            let start = usize::try_from(s["start"].as_u64().unwrap_or(0)).unwrap_or(0);
+            let end = usize::try_from(s["end"].as_u64().unwrap_or(0)).unwrap_or(0);
+            assert_eq!(input.get(start..end), Some("RAG"));
+        }
+        let tls = v["terms"]
+            .as_array()
+            .and_then(|ts| ts.iter().find(|t| t["term"] == "TLS").cloned())
+            .unwrap_or_default();
+        assert!(tls.get("spans_truncated").is_none(), "{tls}");
+
+        // `all_spans` returns the full, uncapped `ExtractionResult`.
+        let full = ok(text_spans(&input, None, Some(true)).await);
+        let expected = server().extractor.extract(&input);
+        assert_eq!(text_of(&full), to_json(&expected).unwrap_or_default());
+        assert!(!text_of(&full).contains("spans_truncated"));
+        let r: ExtractionResult = parse(&full);
+        assert_eq!(r.terms[0].spans.len(), 8);
+    }
+
+    #[tokio::test]
+    async fn extract_file_caps_spans_and_log_lines() {
+        let dir = TempDir::new("cap");
+        let md = dir.write("a.md", repeated().as_bytes());
+        let v: serde_json::Value = parse(&ok(file(&md, None).await));
+        assert_eq!(v["terms"][0]["spans"].as_array().map(Vec::len), Some(5));
+        assert_eq!(v["terms"][0]["spans_truncated"], true);
+        let v: serde_json::Value = parse(&ok(file_spans(&md, None, None, Some(true)).await));
+        assert_eq!(v["terms"][0]["spans"].as_array().map(Vec::len), Some(8));
+
+        let log: String = (1..=7)
+            .map(|i| format!("step {i} failed: ETIMEDOUT\n"))
+            .collect();
+        let path = dir.write("ci.log", log.as_bytes());
+        let v: serde_json::Value = parse(&ok(file(&path, None).await));
+        let t = &v["terms"][0];
+        assert_eq!(t["term"], "ETIMEDOUT");
+        assert_eq!(t["count"], 7);
+        assert_eq!(t["lines"], serde_json::json!([1, 2, 3, 4, 5]));
+        assert_eq!(t["spans_truncated"], true);
+        let v: serde_json::Value = parse(&ok(file_spans(&path, None, None, Some(true)).await));
+        assert_eq!(v["terms"][0]["lines"].as_array().map(Vec::len), Some(7));
+
+        let pdf_path = dir.write(
+            "a.pdf",
+            &scratee_pdf::fixtures::text_pdf(&[&repeated()]).unwrap_or_default(),
+        );
+        let v: serde_json::Value = parse(&ok(file(&pdf_path, None).await));
+        let page_term = &v["pages"][0]["terms"][0];
+        assert_eq!(page_term["count"], 8);
+        assert_eq!(page_term["spans"].as_array().map(Vec::len), Some(5));
+        assert_eq!(v["summary"]["terms"][0]["count"], 8);
     }
 
     #[test]

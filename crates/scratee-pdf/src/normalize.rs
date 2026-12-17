@@ -16,6 +16,13 @@
 //!    `ERR_CONNECTION_RESET`. Prose hyphenation such as `well-\nknown` is
 //!    left alone. A break is `\n`, optionally preceded by `\r`, so this pass
 //!    also works while pass 1 is off.
+//! 4. **LaTeX small caps:** PDFs typeset with small caps (USENIX, ACM, SOSP
+//!    and OSDI bibliographies and headings) often extract as a full-size
+//!    capital, a space, and the small capitals: `O NGARO`, `L ISKOV`,
+//!    `E UROSYS`. Left alone, the tails (`NGARO`, `ISKOV`, `UROSYS`) look
+//!    like acronyms. The pass rejoins `<capital> <2+ capitals>` into title
+//!    case (`Ongaro`, `Liskov`, `Eurosys`); see [`small_caps_split_len`] for
+//!    the guards that keep `A TCP`, `I O` and `C API` intact.
 //!
 //! Every pass only cuts at ASCII bytes, so multi-byte UTF-8 characters are
 //! never split, and every pass runs in linear time.
@@ -32,6 +39,15 @@ pub struct NormalizeOptions {
     pub strip_control_chars: bool,
     /// Rejoin identifiers wrapped across lines after a `-` or `_`.
     pub rejoin_wrapped_identifiers: bool,
+    /// Rejoin LaTeX small-caps words split after their first letter
+    /// (`O NGARO` becomes `Ongaro`).
+    #[serde(default = "enabled")]
+    pub rejoin_small_caps: bool,
+}
+
+/// Serde default for passes added after the first release.
+const fn enabled() -> bool {
+    true
 }
 
 impl Default for NormalizeOptions {
@@ -40,6 +56,7 @@ impl Default for NormalizeOptions {
             normalize_line_endings: true,
             strip_control_chars: true,
             rejoin_wrapped_identifiers: true,
+            rejoin_small_caps: true,
         }
     }
 }
@@ -52,6 +69,7 @@ impl NormalizeOptions {
             normalize_line_endings: false,
             strip_control_chars: false,
             rejoin_wrapped_identifiers: false,
+            rejoin_small_caps: false,
         }
     }
 }
@@ -68,6 +86,9 @@ pub fn normalize_text(text: &str, options: &NormalizeOptions) -> String {
     }
     if options.rejoin_wrapped_identifiers {
         out = rejoin_wrapped_identifiers(&out);
+    }
+    if options.rejoin_small_caps {
+        out = rejoin_small_caps(&out);
     }
     out
 }
@@ -183,6 +204,119 @@ fn is_wrapped_fragment(head: &str) -> bool {
             .is_some_and(|prefix| prefix.len() >= 2 && prefix.iter().all(u8::is_ascii_uppercase)),
         _ => false,
     }
+}
+
+/// Uppercase fragments never rejoined with a preceding capital, because
+/// `<letter> <fragment>` is far more often real text than a small-caps
+/// split: `C API`, `A GPU`, `X ML`. Sorted for `binary_search`.
+const KEEP_SEPARATE: &[&[u8]] = &[
+    b"ABI", b"API", b"AWS", b"CLI", b"CPU", b"CSS", b"CSV", b"CUDA", b"DNS", b"FFI", b"GPU",
+    b"GUI", b"HTML", b"HTTP", b"HTTPS", b"IDE", b"ISA", b"JSON", b"JVM", b"LLVM", b"ML", b"OS",
+    b"PDF", b"RAM", b"REST", b"RPC", b"SDK", b"SIMD", b"SQL", b"SSD", b"SSH", b"TCP", b"TLS",
+    b"TPU", b"UDP", b"UI", b"URI", b"URL", b"VM", b"XML", b"YAML",
+];
+
+/// Rejoins LaTeX small-caps words that PDF text extraction split after
+/// their first letter: `O NGARO` becomes `Ongaro`, `E UROSYS` becomes
+/// `Eurosys`. Linear: every byte is looked at a bounded number of times.
+///
+/// Only ASCII bytes are cut or rewritten (the space is dropped and the
+/// fragment lowercased in place), so multi-byte characters are never split.
+fn rejoin_small_caps(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    // `text[copied..]` has not been appended to `out` yet.
+    let mut copied = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        let Some(len) = small_caps_split_len(bytes, i) else {
+            i += 1;
+            continue;
+        };
+        // The capital at `i`, then the fragment without the space.
+        out.push_str(text.get(copied..=i).unwrap_or_default());
+        let fragment = text.get(i + 2..i + 2 + len).unwrap_or_default();
+        out.push_str(&fragment.to_ascii_lowercase());
+        i += 2 + len;
+        copied = i;
+    }
+    out.push_str(text.get(copied..).unwrap_or_default());
+    out
+}
+
+/// Whether ASCII byte `b` can be part of a word: a letter, digit, `_`, or
+/// any byte of a multi-byte UTF-8 character.
+const fn is_wordish(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
+}
+
+/// If `b[i..]` is a small-caps split, the length of its uppercase fragment
+/// (the part after the space).
+///
+/// A split is a standalone ASCII capital, exactly one space, then a word of
+/// 2+ ASCII capitals: `O NGARO`. The capital must not follow a word
+/// character, `.`, `-`, `'` or `/` (so `U.S. NAVY` and `x-A BC` are left
+/// alone), and the fragment must end the word (not followed by a word
+/// character or `-`). The fragment must not be in [`KEEP_SEPARATE`].
+///
+/// `A` and `I` are also English words and common acronym prefixes
+/// (`A TCP`, `A GPU`, `I O`), so after them the fragment must have at least
+/// 4 letters and either be followed by citation punctuation `, X.`
+/// (`A GRAWAL , M.`) or have 5+ letters with at least one vowel in three
+/// (`I NTRODUCTION`).
+#[must_use]
+pub fn small_caps_split_len(b: &[u8], i: usize) -> Option<usize> {
+    let initial = *b.get(i)?;
+    if !initial.is_ascii_uppercase() || b.get(i + 1) != Some(&b' ') {
+        return None;
+    }
+    if let Some(&prev) = i.checked_sub(1).and_then(|p| b.get(p))
+        && (is_wordish(prev) || matches!(prev, b'.' | b'-' | b'\'' | b'/'))
+    {
+        return None;
+    }
+    let start = i + 2;
+    let len = b
+        .get(start..)?
+        .iter()
+        .take_while(|c| c.is_ascii_uppercase())
+        .count();
+    if len < 2 {
+        return None;
+    }
+    let end = start + len;
+    if b.get(end).is_some_and(|&c| is_wordish(c) || c == b'-') {
+        return None;
+    }
+    let fragment = b.get(start..end)?;
+    if KEEP_SEPARATE.binary_search(&fragment).is_ok() {
+        return None;
+    }
+    if matches!(initial, b'A' | b'I') {
+        let vowels = fragment
+            .iter()
+            .filter(|c| matches!(c, b'A' | b'E' | b'I' | b'O' | b'U'))
+            .count();
+        let word_tail = len >= 5 && vowels * 3 >= len && len - vowels >= 2;
+        if len < 4 || !(citation_follows(b, end) || word_tail) {
+            return None;
+        }
+    }
+    Some(len)
+}
+
+/// Whether `b[at..]` starts with bibliography punctuation after a surname:
+/// optional spaces, `,`, optional spaces, a capital initial and `.`
+/// (`" , M."`, `", J."`).
+fn citation_follows(b: &[u8], at: usize) -> bool {
+    let rest = b.get(at..).unwrap_or_default();
+    let skip = |r: &[u8]| r.iter().take_while(|&&c| c == b' ').count();
+    let r = rest.get(skip(rest)..).unwrap_or_default();
+    let Some(r) = r.strip_prefix(b",") else {
+        return false;
+    };
+    let r = r.get(skip(r)..).unwrap_or_default();
+    matches!(r, [c, b'.', ..] if c.is_ascii_uppercase())
 }
 
 #[cfg(test)]
@@ -326,6 +460,100 @@ mod tests {
             ..NormalizeOptions::default()
         };
         assert_eq!(normalize_text(text, &no_rejoin), "CVE-2026-\n18421");
+    }
+
+    #[test]
+    fn rejoins_latex_small_caps_splits() {
+        assert_eq!(
+            norm("O NGARO , D., AND O USTERHOUT , J. In Proc. E UROSYS"),
+            "Ongaro , D., AND Ousterhout , J. In Proc. Eurosys"
+        );
+        for (split, joined) in [
+            ("L ISKOV", "Liskov"),
+            ("R UMBLE", "Rumble"),
+            ("P OWELL", "Powell"),
+            ("H UANG", "Huang"),
+            ("D OUCEUR", "Douceur"),
+            ("B OLOSKY", "Bolosky"),
+            ("M ORARU", "Moraru"),
+            ("C HAIKEN", "Chaiken"),
+            ("L AMPORT", "Lamport"),
+            ("W ANG", "Wang"),
+            ("K IM", "Kim"),
+        ] {
+            assert_eq!(norm(split), joined, "{split}");
+            assert_eq!(
+                norm(&format!("[3] {split}, X.")),
+                format!("[3] {joined}, X.")
+            );
+        }
+    }
+
+    #[test]
+    fn small_caps_guard_a_and_i() {
+        // Citation punctuation or a long word tail allows the merge.
+        assert_eq!(norm("A GRAWAL , M. K."), "Agrawal , M. K.");
+        assert_eq!(norm("AND A GRAWAL, M."), "AND Agrawal, M.");
+        assert_eq!(norm("1 I NTRODUCTION"), "1 Introduction");
+        // Real acronyms after the article `A` or the pronoun `I` stay.
+        for text in [
+            "A TCP connection",
+            "A GPU kernel",
+            "A RPC",
+            "I O",
+            "I/O and A I",
+            "A DRAM bank",
+            "A HTTPS proxy",
+            "A JSON body",
+            "A REST call",
+            "A NVME drive",
+            "I MPLS",
+        ] {
+            assert_eq!(norm(text), text, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn small_caps_leave_other_text_alone() {
+        for text in [
+            "the C API and C FFI",
+            "U.S. NAVY",
+            "x-A BC",
+            "O N",
+            "O NGAROx",
+            "O NGARO_x",
+            "O NGARO-x",
+            "O  NGARO",
+            "Ö NGARO",
+            "éO NGARO",
+            "AB CD",
+            "a BC",
+            "O Ngaro",
+            "O\nNGARO",
+        ] {
+            assert_eq!(norm(text), text, "{text:?}");
+        }
+        let off = NormalizeOptions {
+            rejoin_small_caps: false,
+            ..NormalizeOptions::default()
+        };
+        assert_eq!(normalize_text("O NGARO", &off), "O NGARO");
+    }
+
+    #[test]
+    fn small_caps_keep_multibyte_text_intact() {
+        let text = "Café → O NGARO — résumé 🚀 L ISKOV ü";
+        assert_eq!(norm(text), "Café → Ongaro — résumé 🚀 Liskov ü");
+        assert_eq!(norm("→O NGARO"), "→O NGARO");
+        assert_eq!(norm("— O NGARO"), "— Ongaro");
+    }
+
+    #[test]
+    fn options_deserialize_without_small_caps_field() {
+        let json = r#"{"normalize_line_endings":true,"strip_control_chars":true,"rejoin_wrapped_identifiers":true}"#;
+        let options: NormalizeOptions =
+            serde_json::from_str(json).unwrap_or(NormalizeOptions::none());
+        assert_eq!(options, NormalizeOptions::default());
     }
 
     #[test]

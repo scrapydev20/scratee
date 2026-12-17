@@ -765,7 +765,9 @@ function highlightHtml(text, terms) {
     // Skip overlapping or out-of-range spans rather than corrupting the text.
     if (m.start < pos || m.end > bytes.length || m.end <= m.start) continue;
     const slice = decoder.decode(bytes.subarray(m.start, m.end));
-    if (slice.toLowerCase() === m.normalized) verified++;
+    // Dotted acronyms (`R.A.M.`) are normalized without their dots (`ram`).
+    const lower = m.kind === 'acronym' ? slice.toLowerCase().replaceAll('.', '') : slice.toLowerCase();
+    if (lower === m.normalized) verified++;
     out.push(escapeHtml(decoder.decode(bytes.subarray(pos, m.start))));
     out.push(
       `<mark class="k-${m.kind}" title="${escapeHtml(`${m.kind} · bytes ${m.start}–${m.end}`)}">${escapeHtml(slice)}</mark>`,

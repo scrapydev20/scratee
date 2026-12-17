@@ -54,7 +54,7 @@ curl -s http://127.0.0.1:3000/health
 ```
 
 ```json
-{ "status": "ok", "version": "0.1.0" }
+{ "status": "ok", "version": "0.2.0" }
 ```
 
 `version` is the `scratee-api` crate version.
@@ -78,7 +78,7 @@ Response: an `ExtractionResult`:
 
 ```json
 {
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "profile": "default-tech",
   "input_bytes": 59,
   "terms": [
@@ -116,17 +116,17 @@ Response: a `LogExtractionResult` (shortened to one term):
 
 ```json
 {
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "profile": "logs",
   "total_lines": 20,
   "processed_lines": 17,
   "json_lines_detected": 2,
   "ansi_stripped": true,
   "input_bytes": 1936,
-  "normalized_bytes": 1080,
+  "normalized_bytes": 1024,
   "terms": [
     { "term": "CrashLoopBackOff", "normalized": "crashloopbackoff", "kind": "error_code",
-      "score": 0.4, "count": 1, "spans": [{ "start": 777, "end": 793 }], "lines": [16] }
+      "score": 0.666667, "count": 1, "spans": [{ "start": 721, "end": 737 }], "lines": [16] }
   ],
   "metadata_tags": ["crashloopbackoff"]
 }
@@ -135,6 +135,8 @@ Response: a `LogExtractionResult` (shortened to one term):
 `spans` index the **normalized** log text, which you can reproduce with
 `scratee_log::normalize_log_with` or `scratee-wasm`'s `normalize_log`.
 `lines` are 1-indexed lines of the input.
+Unlike the CLI and MCP server, the API returns every span (no
+`spans_truncated` cap).
 
 ### `POST /v1/extract/pdf`: PDF documents
 

@@ -114,7 +114,7 @@ Package name: `scratee` (in `crates/scratee-cli`). Binary name: `scratee`
 
 ```json
 {
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "profile": "default-tech",
   "files_processed": 1,
   "documents": [

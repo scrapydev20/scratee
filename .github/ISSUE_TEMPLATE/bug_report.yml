@@ -73,7 +73,7 @@ body:
     attributes:
       label: Version
       description: Output of `scratee --version`, or the crate version or commit.
-      placeholder: scratee 0.1.0
+      placeholder: scratee 0.2.0
     validations:
       required: true
 

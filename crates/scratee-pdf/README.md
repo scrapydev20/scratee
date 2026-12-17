@@ -55,8 +55,12 @@ pub struct NormalizeOptions {           // all true by default; NormalizeOptions
     pub normalize_line_endings: bool,   // \r\n and lone \r -> \n
     pub strip_control_chars: bool,      // drop \0 and other non-printables (keep \n, \t)
     pub rejoin_wrapped_identifiers: bool, // "CVE-2026-\n18421" -> "CVE-2026-18421"
+    pub rejoin_small_caps: bool,        // "O NGARO" -> "Ongaro" (LaTeX small caps)
 }
 ```
+
+`rejoin_small_caps` defaults to `true` (also when deserializing options
+saved before the field existed).
 
 `scratee-api` and `scratee-wasm` lower the decompression budget to 64 MiB.
 
@@ -102,7 +106,7 @@ Example (real output for `apps/web/samples/sample-spec.pdf` with
 
 ```json
 {
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "profile": "default-tech",
   "pages": [
     { "page_number": 1, "input_bytes": 378,
@@ -151,6 +155,17 @@ Example (real output for `apps/web/samples/sample-spec.pdf` with
   changes. A `TJ` gap wider than 150/1000 em becomes a space.
 - Pages are tokenized separately, so tokens never run across page
   boundaries.
+- **LaTeX small caps.** USENIX, ACM, SOSP and OSDI papers set author names
+  and venues in small caps, which text extraction returns as a capital, a
+  space and the small capitals: `O NGARO`, `L ISKOV`, `E UROSYS`. Without
+  care, `NGARO`, `ISKOV` and `UROSYS` would rank as acronyms. Normalization
+  rejoins `<capital> <2+ capitals>` into title case (`Ongaro`, `Liskov`,
+  `Eurosys`) before extraction, so spans index the rejoined text. Real
+  acronyms after `A` or `I` stay: those merge only for 4+ letter tails
+  followed by citation punctuation (`A GRAWAL , M.`) or that look like a
+  word (`I NTRODUCTION`), so `A TCP`, `A GPU` and `I O` are untouched.
+  Common acronyms (`API`, `CPU`, `TCP`, …) are never merged, so `C API`
+  stays as is. Three-letter tails after `A` (`A DYA , A.`) are left alone.
 - Text inside Form XObjects and annotations is **not** read. There is no OCR:
   scanned PDFs are flagged with `is_likely_scanned`, not guessed at.
 

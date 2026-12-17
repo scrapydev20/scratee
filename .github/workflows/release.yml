@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v0.1.0 to build `scratee` and `scratee-mcp` for every
+# Push a tag such as v0.2.0 to build `scratee` and `scratee-mcp` for every
 # target below and publish them, with SHA256SUMS.txt, as a GitHub Release of
 # this repository. Asset names carry no version, so
 # https://github.com/scrapydev20/scratee/releases/latest/download/<asset>

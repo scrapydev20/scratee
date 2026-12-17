@@ -3,7 +3,9 @@
 //! # Formula
 //!
 //! Occurrences are grouped by `(normalized, kind)`, where `normalized` is the
-//! ASCII-lowercased token text. For each group:
+//! ASCII-lowercased token text ([`crate::matchers::normalize_term`]; dotted
+//! acronyms also lose their dots, so `R.A.M` groups with `RAM`). For each
+//! group:
 //!
 //! ```text
 //! raw   = kind_weight(kind) * (1 + ln(count)) * max_context_boost
@@ -25,6 +27,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::matchers::normalize_term;
 use crate::profile::Profile;
 use crate::types::{ExtractedTerm, Span, TermKind, Token};
 
@@ -72,12 +75,16 @@ struct Group<'a> {
 }
 
 impl Group<'_> {
-    /// Display form: the most frequent spelling; ties go to the
-    /// lexicographically smallest (first in `BTreeMap` order).
+    /// Display form: the most frequent spelling; ties prefer a spelling
+    /// without `.` (`RAM` over `R.A.M`), then the lexicographically smallest
+    /// (first in `BTreeMap` order).
     fn display_term(&self) -> String {
         let mut best: Option<(&str, usize)> = None;
         for (&text, &n) in &self.variants {
-            if best.is_none_or(|(_, best_n)| n > best_n) {
+            let better = best.is_none_or(|(best_text, best_n)| {
+                n > best_n || (n == best_n && best_text.contains('.') && !text.contains('.'))
+            });
+            if better {
                 best = Some((text, n));
             }
         }
@@ -90,7 +97,7 @@ impl Group<'_> {
 pub fn score(occurrences: &[Occurrence<'_>], profile: &Profile) -> Vec<ExtractedTerm> {
     let mut groups: BTreeMap<(String, TermKind), Group<'_>> = BTreeMap::new();
     for occ in occurrences {
-        let key = (occ.token.text.to_ascii_lowercase(), occ.kind);
+        let key = (normalize_term(occ.token.text, occ.kind), occ.kind);
         let group = groups.entry(key).or_default();
         *group.variants.entry(occ.token.text).or_insert(0) += 1;
         group.spans.push(occ.token.span);

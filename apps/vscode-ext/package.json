@@ -2,7 +2,7 @@
   "name": "scratee",
   "displayName": "SCRATEE",
   "description": "Local, deterministic technical-term extraction for Markdown, text and logs, powered by scratee-wasm.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "scratee-local",
   "private": true,
   "engines": {

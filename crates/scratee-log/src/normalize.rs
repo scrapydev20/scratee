@@ -8,27 +8,47 @@
 //!    as are orphan SGR codes like `[31m` whose `ESC` was lost on copy. A
 //!    lone `\r` (progress-bar redraws) becomes a space; other control
 //!    characters except `\t` are removed.
-//! 2. **Unwrap JSON**: a line that is a JSON object (optionally after a plain
+//! 2. **Detect failures, then strip framing**: the line is checked for a
+//!    failure (see below) *before* its framing prefix is removed, so the
+//!    severity letter and tag still count. Then a standard prefix is dropped,
+//!    so per-line constants (host names, process names, component tags)
+//!    never become terms:
+//!    * syslog: `Mon DD hh:mm:ss <host> <proc>[(<sub>)][[<pid>]]:`, as in
+//!      `Dec 24 06:55:46 LabSZ sshd[24200]:` or
+//!      `Jan 04 15:16:01 combo sshd(pam_unix)[19939]:`;
+//!    * Android logcat `threadtime`:
+//!      `MM-DD hh:mm:ss.mmm <pid> <tid> <V|D|I|W|E|F|A> <Tag>:`, and `time`:
+//!      `MM-DD hh:mm:ss.mmm <L>/<Tag>(<pid>):`.
+//! 3. **Unwrap JSON**: a line that is a JSON object (optionally after a plain
 //!    prefix such as a timestamp) is replaced by the string values of its
 //!    payload keys ([`JSON_PAYLOAD_KEYS`]: `message`, `msg`, `error`,
 //!    `stack`, …), searched in nested objects and arrays too. Other keys and
 //!    their values (`trace_id`, `edge_location`, …) are dropped. Newlines
 //!    inside values (stack traces) become separate normalized lines.
-//! 3. **Strip noise**: URLs, ISO-8601 / syslog / common-log timestamps,
+//! 4. **Strip noise**: URLs, ISO-8601 / syslog / common-log timestamps,
 //!    bare `hh:mm:ss` times, UUIDs, Cloudflare Ray IDs and standalone hex
 //!    strings of 8+ characters with both digits and letters (commit SHAs,
 //!    content hashes) are each replaced by one space, so neighbouring tokens
 //!    never glue together.
-//! 4. **Split qualified names**: the dots of a dotted name that is not
+//! 5. **Split qualified names**: the dots of a dotted name that is not
 //!    called with `()` become spaces, so `java.lang.NullPointerException`
 //!    yields `NullPointerException` while `pkg.method()` stays whole.
-//! 5. **Neutralize Markdown**: `scratee-core` tokenizes Markdown, so `<!--` and
+//! 6. **Neutralize Markdown**: `scratee-core` tokenizes Markdown, so `<!--` and
 //!    reference-definition-shaped lines (`[ERROR]: …`) are defused; they
 //!    would otherwise hide text.
 //!
-//! With [`LogOptions::focus_failures`], only lines containing a failure
-//! marker ([`FAILURE_MARKERS`]) plus [`FAILURE_CONTEXT_LINES`] lines on each
-//! side are kept.
+//! # Failure lines
+//!
+//! A line is a *failure line* when its logcat severity is `E` (error) or `F`
+//! (fatal), or when it contains a [`FAILURE_MARKERS`] entry (ignoring case,
+//! and ignoring text that step 4 removes, such as URLs). Without an error
+//! severity, a boot or init line that ends in `done` or `ready` is not a
+//! failure merely because it names a capability ([`BENIGN_PHRASES`]), as in
+//! `Enabling unmasked SIMD FPU exception support... done.`.
+//!
+//! [`NormalizedLog::failure_lines`] lists the failure lines. With
+//! [`LogOptions::focus_failures`], only failure lines plus
+//! [`FAILURE_CONTEXT_LINES`] lines on each side are kept.
 //!
 //! Every step is deterministic and linear in the input length, and works on
 //! `char` boundaries only, so the output is always valid UTF-8.
@@ -42,8 +62,8 @@ use serde_json::{Map, Value};
 /// [`LogOptions::focus_failures`].
 pub const FAILURE_CONTEXT_LINES: usize = 3;
 
-/// Case-insensitive substrings that mark a failure line for
-/// [`LogOptions::focus_failures`].
+/// Case-insensitive substrings that mark a failure line. `oom` must also
+/// start a word (`oom-killer`, `OOMKilled`, not `room` or `zoom`).
 pub const FAILURE_MARKERS: &[&str] = &[
     "error",
     "err!",
@@ -52,6 +72,12 @@ pub const FAILURE_MARKERS: &[&str] = &[
     "panic",
     "exception",
     "fail",
+    "failed",
+    "crashed",
+    "exited abnormally",
+    "alert",
+    "oom",
+    "reset by peer",
     "killed",
     "timeout",
     "timed out",
@@ -67,6 +93,19 @@ pub const FAILURE_MARKERS: &[&str] = &[
     "sigsegv",
     "sigkill",
     "crashloopbackoff",
+];
+
+/// Capability and init phrases that mention an error word without
+/// reporting a failure. On a line without an error or fatal severity that
+/// ends in `done` or `ready`, they are ignored when looking for
+/// [`FAILURE_MARKERS`].
+pub const BENIGN_PHRASES: &[&str] = &[
+    "exception support",
+    "exception handler",
+    "exception handling",
+    "error_handler",
+    "error handler",
+    "error reporting",
 ];
 
 /// JSON keys whose values are kept, in output order (matched
@@ -138,6 +177,10 @@ pub struct NormalizedLog {
     /// Number of input lines kept (all of them unless
     /// [`LogOptions::focus_failures`] is set).
     pub processed_lines: usize,
+    /// The kept input lines (1-indexed, ascending) that are failure lines
+    /// themselves; see the [module documentation](self). With
+    /// [`LogOptions::focus_failures`], every other kept line is context.
+    pub failure_lines: Vec<usize>,
     /// Number of input lines parsed as JSON objects.
     pub json_lines_detected: usize,
     /// Whether any ANSI escape sequence was removed.
@@ -193,8 +236,12 @@ pub fn normalize_log_with(input: &str, options: &LogOptions) -> NormalizedLog {
     let mut line_starts = Vec::new();
     let mut source_lines = Vec::new();
     let mut processed_lines = 0usize;
+    let mut failure_lines = Vec::new();
     for ((line_no, line), _) in (1usize..).zip(&lines).zip(&keep).filter(|(_, keep)| **keep) {
         processed_lines += 1;
+        if line.is_failure {
+            failure_lines.push(line_no);
+        }
         for segment in &line.segments {
             if !source_lines.is_empty() {
                 text.push('\n');
@@ -211,6 +258,7 @@ pub fn normalize_log_with(input: &str, options: &LogOptions) -> NormalizedLog {
         source_lines,
         total_lines: lines.len(),
         processed_lines,
+        failure_lines,
         json_lines_detected,
         ansi_stripped,
         input_bytes: input.len(),
@@ -223,15 +271,8 @@ struct PreparedLine {
     segments: Vec<String>,
     /// Whether the line was a JSON object.
     is_json: bool,
-}
-
-impl PreparedLine {
-    fn is_failure(&self) -> bool {
-        self.segments.iter().any(|s| {
-            let lower = s.to_ascii_lowercase();
-            FAILURE_MARKERS.iter().any(|m| lower.contains(m))
-        })
-    }
+    /// Whether the line is a failure line.
+    is_failure: bool,
 }
 
 /// Splits on `\n`, dropping a trailing `\r` from each line. A trailing
@@ -245,28 +286,76 @@ fn split_lines(input: &str) -> impl Iterator<Item = &str> {
         .map(|line| line.strip_suffix('\r').unwrap_or(line))
 }
 
-/// Cleans, unwraps and filters one input line.
+/// Cleans, unwraps and filters one input line, and decides whether it is
+/// a failure line before its framing prefix is dropped.
 fn prepare_line(raw: &str, ansi_stripped: &mut bool) -> PreparedLine {
     // Orphan SGR codes are left alone until the JSON check: in raw JSON,
     // `\u001b[31m` is an escaped ESC followed by `[31m`.
     let cleaned = clean(raw, ansi_stripped, false);
-    match unwrap_json(&cleaned) {
+    let frame = parse_frame(&cleaned);
+    let (head, body) = cleaned
+        .split_at_checked(frame.len)
+        .unwrap_or(("", &cleaned));
+    let (segments, is_json) = match unwrap_json(body) {
         // Decoded JSON strings may carry their own escapes and newlines.
-        Some(payload) => PreparedLine {
-            segments: payload
+        Some(payload) => (
+            payload
                 .split('\n')
                 .map(|part| finish(&clean(part, ansi_stripped, true)))
                 .collect(),
-            is_json: true,
-        },
-        None => PreparedLine {
-            segments: vec![finish(&clean(&cleaned, ansi_stripped, true))],
-            is_json: false,
-        },
+            true,
+        ),
+        None => (vec![finish(&clean(body, ansi_stripped, true))], false),
+    };
+    let is_failure = is_failure_line(frame.severity, head, &segments);
+    PreparedLine {
+        segments,
+        is_json,
+        is_failure,
     }
 }
 
-/// Steps 3 to 5 on one cleaned line.
+/// Failure detection for one line; see the [module documentation](self).
+/// `head` is the framing prefix (still present at this point) and
+/// `segments` the normalized rest of the line.
+fn is_failure_line(severity: Option<u8>, head: &str, segments: &[String]) -> bool {
+    if matches!(severity, Some(b'E' | b'F')) {
+        return true;
+    }
+    let mut lower = head.to_ascii_lowercase();
+    for segment in segments {
+        lower.push(' ');
+        lower.push_str(&segment.to_ascii_lowercase());
+    }
+    let tail = lower.trim_end().trim_end_matches('.');
+    if tail.ends_with("done") || tail.ends_with("ready") {
+        for phrase in BENIGN_PHRASES {
+            if lower.contains(phrase) {
+                lower = lower.replace(phrase, " ");
+            }
+        }
+    }
+    has_failure_marker(&lower)
+}
+
+/// Whether the lowercase `text` contains a [`FAILURE_MARKERS`] entry.
+fn has_failure_marker(text: &str) -> bool {
+    FAILURE_MARKERS.iter().any(|&marker| {
+        if marker == "oom" {
+            text.match_indices(marker).any(|(at, _)| {
+                at == 0
+                    || text
+                        .as_bytes()
+                        .get(at - 1)
+                        .is_some_and(|b| !b.is_ascii_alphabetic())
+            })
+        } else {
+            text.contains(marker)
+        }
+    })
+}
+
+/// Steps 4 to 6 on one cleaned line.
 fn finish(line: &str) -> String {
     neutralize_markdown(split_qualified_names(&strip_noise(line)))
 }
@@ -275,7 +364,7 @@ fn finish(line: &str) -> String {
 fn failure_window(lines: &[PreparedLine]) -> Vec<bool> {
     let mut keep = vec![false; lines.len()];
     for (i, line) in lines.iter().enumerate() {
-        if line.is_failure() {
+        if line.is_failure {
             let from = i.saturating_sub(FAILURE_CONTEXT_LINES);
             let to = i.saturating_add(FAILURE_CONTEXT_LINES).min(lines.len() - 1);
             for flag in keep.iter_mut().take(to + 1).skip(from) {
@@ -401,7 +490,136 @@ fn tail(s: &str, n: usize) -> &str {
 }
 
 // ---------------------------------------------------------------------------
-// Step 2: JSON unwrapping
+// Step 2: log framing
+// ---------------------------------------------------------------------------
+
+/// A framing prefix at the start of a cleaned line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Frame {
+    /// Length in bytes of the prefix, including its final `:`; 0 if none.
+    len: usize,
+    /// Logcat severity letter (`V`, `D`, `I`, `W`, `E`, `F` or `A`).
+    severity: Option<u8>,
+}
+
+/// Recognizes a syslog or Android logcat prefix; see the
+/// [module documentation](self). All matched bytes are ASCII, so `len` is
+/// always a `char` boundary.
+fn parse_frame(line: &str) -> Frame {
+    let b = line.as_bytes();
+    logcat_frame(b)
+        .or_else(|| syslog_frame(b))
+        .unwrap_or_default()
+}
+
+/// Spaces at `b[i..]`, at least one.
+fn spaces(b: &[u8], i: usize) -> Option<usize> {
+    let n = run_len(b, i, |x| x == b' ');
+    (n > 0).then_some(n)
+}
+
+/// ASCII digits at `b[i..]`, at least one.
+fn number(b: &[u8], i: usize) -> Option<usize> {
+    let n = run_len(b, i, |x| x.is_ascii_digit());
+    (n > 0).then_some(n)
+}
+
+/// Logcat `threadtime` (`03-17 16:13:38.811  1702  2395 E Tag: …`) or
+/// `time` (`03-17 16:13:38.811 E/Tag( 1702): …`) prefix.
+fn logcat_frame(b: &[u8]) -> Option<Frame> {
+    if !(digits(b, 0, 2) && b.get(2) == Some(&b'-') && digits(b, 3, 2) && b.get(5) == Some(&b' ')) {
+        return None;
+    }
+    let mut i = 6 + time_len(b, 6, true)?;
+    i += spaces(b, i)?;
+    let is_level = |x: &u8| matches!(x, b'V' | b'D' | b'I' | b'W' | b'E' | b'F' | b'A');
+
+    // `time` format: `L/Tag( pid):`.
+    if b.get(i).is_some_and(is_level) && b.get(i + 1) == Some(&b'/') {
+        let severity = b.get(i).copied();
+        let tag_start = i + 2;
+        let tag = run_len(b, tag_start, |x| x != b'(' && x != b':' && x != b'\n');
+        let open = tag_start + tag;
+        if tag == 0 || tag > 128 || b.get(open) != Some(&b'(') {
+            return None;
+        }
+        let mut j = open + 1;
+        j += run_len(b, j, |x| x == b' ');
+        j += number(b, j)?;
+        return (b.get(j..j + 2) == Some(b"):".as_slice())).then_some(Frame {
+            len: j + 2,
+            severity,
+        });
+    }
+
+    // `threadtime` format: `pid tid L Tag:`.
+    i += number(b, i)?;
+    i += spaces(b, i)?;
+    i += number(b, i)?;
+    i += spaces(b, i)?;
+    let severity = b.get(i).copied().filter(is_level)?;
+    if b.get(i + 1) != Some(&b' ') {
+        return None;
+    }
+    let tag_start = i + 2;
+    let tag = run_len(b, tag_start, |x| x != b':');
+    let colon = tag_start + tag;
+    let tag_text = b.get(tag_start..colon)?;
+    if tag_text.iter().all(u8::is_ascii_whitespace) || tag > 128 || b.get(colon) != Some(&b':') {
+        return None;
+    }
+    Some(Frame {
+        len: colon + 1,
+        severity: Some(severity),
+    })
+}
+
+/// Syslog prefix: `Mon DD hh:mm:ss [host ]proc[(sub)][[pid]]:` followed by
+/// a space or the end of the line.
+fn syslog_frame(b: &[u8]) -> Option<Frame> {
+    let mut i = syslog_timestamp_len(b, 0)?;
+    i += spaces(b, i)?;
+    // With a host, then without (some forwarders drop it).
+    let with_host = {
+        let host = run_len(b, i, |x| !x.is_ascii_whitespace());
+        spaces(b, i + host).and_then(|n| syslog_process(b, i + host + n))
+    };
+    let len = with_host.or_else(|| syslog_process(b, i))?;
+    Some(Frame {
+        len,
+        severity: None,
+    })
+}
+
+/// `proc[(sub)][[pid]]:` at `b[i..]`, followed by a space or the end of the
+/// line; returns the offset just past the `:`.
+fn syslog_process(b: &[u8], i: usize) -> Option<usize> {
+    let is_proc = |x: u8| x.is_ascii_alphanumeric() || matches!(x, b'_' | b'-' | b'.' | b'/');
+    let proc_len = run_len(b, i, is_proc);
+    if proc_len == 0 || !b.get(i).is_some_and(u8::is_ascii_alphabetic) {
+        return None;
+    }
+    let mut j = i + proc_len;
+    if b.get(j) == Some(&b'(') {
+        let sub = run_len(b, j + 1, |x| x != b')' && !x.is_ascii_whitespace());
+        if b.get(j + 1 + sub) != Some(&b')') {
+            return None;
+        }
+        j += sub + 2;
+    }
+    if b.get(j) == Some(&b'[') {
+        let pid = number(b, j + 1)?;
+        if b.get(j + 1 + pid) != Some(&b']') {
+            return None;
+        }
+        j += pid + 2;
+    }
+    (b.get(j) == Some(&b':') && b.get(j + 1).is_none_or(|&x| x == b' ' || x == b'\t'))
+        .then_some(j + 1)
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: JSON unwrapping
 // ---------------------------------------------------------------------------
 
 /// If `line` is a JSON object, optionally after a plain prefix, returns the
@@ -480,7 +698,7 @@ fn collect_value<'a>(value: &'a Value, depth: usize, out: &mut Vec<&'a str>) {
 }
 
 // ---------------------------------------------------------------------------
-// Step 3: high-cardinality noise
+// Step 4: high-cardinality noise
 // ---------------------------------------------------------------------------
 
 /// ASCII alphanumeric or `_`.
@@ -728,7 +946,7 @@ fn hex_len(b: &[u8], i: usize) -> Option<usize> {
 }
 
 // ---------------------------------------------------------------------------
-// Step 4: qualified names
+// Step 5: qualified names
 // ---------------------------------------------------------------------------
 
 /// Replaces the dots of `a.b.C` chains of ASCII identifiers with spaces,
@@ -773,7 +991,7 @@ fn split_qualified_names(line: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Step 5: Markdown constructs that would hide log text
+// Step 6: Markdown constructs that would hide log text
 // ---------------------------------------------------------------------------
 
 /// Defuses HTML comment openers and reference-definition-shaped lines,
@@ -1113,6 +1331,124 @@ mod tests {
         };
         let log = normalize_log_with("GET https://x.dev/errors/fatal 200", &focus);
         assert_eq!(log.processed_lines, 0);
+    }
+
+    fn frame(line: &str) -> (usize, Option<char>) {
+        let f = parse_frame(line);
+        (f.len, f.severity.map(char::from))
+    }
+
+    #[test]
+    fn syslog_framing_is_recognized_and_stripped() {
+        let ssh = "Dec 24 06:55:46 LabSZ sshd[24200]: Invalid user webmaster";
+        assert_eq!(
+            frame(ssh),
+            ("Dec 24 06:55:46 LabSZ sshd[24200]:".len(), None)
+        );
+        assert_eq!(norm(ssh), " Invalid user webmaster");
+        let pam = "Jan 04 15:16:01 combo sshd(pam_unix)[19939]: check pass; user unknown";
+        assert_eq!(norm(pam), " check pass; user unknown");
+        // No pid, single-digit day, and no host.
+        assert_eq!(
+            norm("Jun  9 06:06:20 combo kernel: Linux version 2.6"),
+            " Linux version 2.6"
+        );
+        assert_eq!(
+            norm("Jan 05 04:06:20 combo logrotate: ALERT exited"),
+            " ALERT exited"
+        );
+        assert_eq!(norm("Dec 24 06:55:46 sshd[1]: hi"), " hi");
+        // Not framing: no `proc:`, or a colon inside a word.
+        for line in [
+            "Dec 13 17:52:03 host DEBUG request done",
+            "Dec 13 17:52:03 host a:b",
+            "Dec 13 17:52:03",
+            "Dec 24 06:55:46 LabSZ sshd[24200 x]: y",
+            "Dec 24 06:55:46 LabSZ sshd(pam: y",
+        ] {
+            assert_eq!(frame(line), (0, None), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn logcat_framing_carries_severity() {
+        let w = "03-17 16:13:45.466  1702 17632 W ActivityManager: Bad activity token";
+        assert_eq!(frame(w).1, Some('W'));
+        assert_eq!(norm(w), " Bad activity token");
+        let e = "03-17 16:13:46.764  2227  2794 E KeyguardUpdateMonitor: isSimPinSecure mSimDatas is null";
+        assert_eq!(frame(e), (e.find(": ").unwrap_or(0) + 1, Some('E')));
+        assert_eq!(norm(e), " isSimPinSecure mSimDatas is null");
+        let time_format = "03-17 16:13:38.811 F/libc( 1702): Fatal signal 11";
+        assert_eq!(frame(time_format).1, Some('F'));
+        assert_eq!(norm(time_format), " Fatal signal 11");
+        for line in [
+            "03-17 16:13:45.466  1702 17632 X Tag: msg",
+            "03-17 16:13:45.466  1702 17632 E : msg",
+            "03-17 16:13:45.466  1702 E Tag: msg",
+            "03-17 E/Tag(1): msg",
+        ] {
+            assert_eq!(frame(line), (0, None), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn framing_is_stripped_after_ansi_and_before_json() {
+        let line = "\u{1b}[31mDec 24 06:55:46 web-1 app[7]:\u{1b}[0m {\"msg\":\"boom ECONNRESET\",\"host\":\"web-1\"}";
+        let log = normalize_log(line);
+        assert_eq!(log.text, "boom ECONNRESET");
+        assert_eq!(log.json_lines_detected, 1);
+    }
+
+    fn failures(input: &str) -> Vec<usize> {
+        normalize_log(input).failure_lines
+    }
+
+    #[test]
+    fn failure_detection_uses_severity_and_markers() {
+        let input = "\
+03-17 16:13:46.764  2227  2794 E KeyguardUpdateMonitor: isSimPinSecure mSimDatas is null
+03-17 16:13:46.765  2227  2794 W KeyguardUpdateMonitor: registerCallback not in UI.
+03-17 16:15:19.993  1702  2644 W ActivityManager: Scheduling restart of crashed service com.x.Y
+03-17 16:15:19.993  1702  2644 F DEBUG: signal 6
+03-17 16:15:19.993  1702  2644 I Room: zoom bloom
+Jan 05 04:06:20 combo logrotate: ALERT exited abnormally with [1]
+kernel: Out of memory: oom-killer invoked
+read: Connection reset by peer
+";
+        assert_eq!(failures(input), vec![1, 3, 4, 6, 7, 8]);
+    }
+
+    #[test]
+    fn benign_init_lines_are_not_failures() {
+        let input = "\
+Jul 27 14:41:57 combo kernel: Enabling unmasked SIMD FPU exception support... done.
+Jul 27 14:41:57 combo kernel: Installing exception handler ready
+Jul 27 14:41:57 combo kernel: error_handler registered: done
+Jul 27 14:41:57 combo kernel: exception support failed
+Jul 27 14:41:57 combo kernel: error_handler: ERR_TIMEOUT ... done
+03-17 16:13:46.764  2227  2794 E Init: exception support... done.
+";
+        // Lines 4-6: a real failure word, an error code, or an error severity.
+        assert_eq!(failures(input), vec![4, 5, 6]);
+    }
+
+    #[test]
+    fn failure_lines_only_list_kept_lines() {
+        let mut lines = vec!["ok"; 20];
+        lines[10] = "boom: fatal";
+        let input = lines.join("\n");
+        let all = normalize_log(&input);
+        assert_eq!(all.failure_lines, vec![11]);
+        let focused = normalize_log_with(
+            &input,
+            &LogOptions {
+                focus_failures: true,
+                top_k: None,
+            },
+        );
+        assert_eq!(focused.failure_lines, vec![11]);
+        assert_eq!(focused.source_lines, (8..=14).collect::<Vec<_>>());
+        assert!(normalize_log("all good\n").failure_lines.is_empty());
     }
 
     #[test]

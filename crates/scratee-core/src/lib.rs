@@ -11,6 +11,8 @@
 //! let result = extractor.extract(input);
 //! for term in &result.terms {
 //!     for span in &term.spans {
+//!         // `normalized` is the lowercased source text (dotted acronyms such
+//!         // as `R.A.M` also drop their dots, so they merge with `RAM`).
 //!         assert_eq!(input[span.start..span.end].to_ascii_lowercase(), term.normalized);
 //!     }
 //! }
@@ -147,6 +149,71 @@ mod tests {
         assert!(e.extract("RAG pipeline").terms.is_empty());
     }
 
+    #[test]
+    fn shouted_words_and_roman_numerals_are_dropped_from_results() {
+        let r = extractor().extract("SMART FILTER REPORT from VAN: see Part III and CPU usage.");
+        let terms: Vec<_> = r.terms.iter().map(|t| t.term.as_str()).collect();
+        assert_eq!(terms, vec!["CPU"]);
+    }
+
+    #[test]
+    fn author_initials_are_not_acronyms() {
+        let r = extractor().extract("Ongaro, D., and Liskov, J.R. and D.A. Patterson.");
+        assert!(r.terms.is_empty(), "{:?}", r.terms);
+    }
+
+    #[test]
+    fn dotted_acronyms_merge_with_plain_form_and_keep_exact_spans() {
+        // Multi-byte characters before every occurrence shift byte offsets
+        // away from char offsets.
+        let input = "Café → données stored in R.A.M. — 🚀 RAM (R.A.M) then RAM, ÉTÉ R.A.M.";
+        let r = extractor().extract(input);
+        assert_eq!(r.terms.len(), 1, "{:?}", r.terms);
+        let ram = &r.terms[0];
+        assert_eq!(ram.normalized, "ram");
+        assert_eq!(ram.kind, TermKind::Acronym);
+        assert_eq!(ram.count, 5);
+        // `R.A.M` (3 occurrences) is more frequent than `RAM` (2).
+        assert_eq!(ram.term, "R.A.M");
+        assert_eq!(r.metadata_tags, vec!["ram"]);
+
+        let mut expected = Vec::new();
+        let mut from = 0;
+        while let Some(i) = input[from..].find("R.A.M").map(|i| i + from) {
+            expected.push(Span::new(i, i + "R.A.M".len()));
+            from = i + 1;
+        }
+        let mut from = 0;
+        while let Some(i) = input[from..].find(" RAM").map(|i| i + from + 1) {
+            expected.push(Span::new(i, i + 3));
+            from = i;
+        }
+        expected.sort_unstable();
+        assert_eq!(ram.spans, expected);
+        let slices: Vec<_> = ram.spans.iter().filter_map(|s| s.slice(input)).collect();
+        assert_eq!(slices, vec!["R.A.M", "RAM", "R.A.M", "RAM", "R.A.M"]);
+        // The sentence-ending `.` after the last `R.A.M.` is outside the span.
+        assert_eq!(ram.spans[4].end, input.len() - 1);
+        // `R.A.M.` starts after 2-, 3- and 4-byte characters: byte offsets,
+        // not char offsets.
+        assert_eq!(ram.spans[0].start, input.find("R.A.M").unwrap_or(0));
+        assert_ne!(
+            ram.spans[0].start,
+            input.chars().position(|c| c == 'R').unwrap_or(0)
+        );
+    }
+
+    #[test]
+    fn display_prefers_undotted_spelling_on_ties() {
+        let r = extractor().extract("C.P.U and CPU");
+        assert_eq!(r.terms.len(), 1);
+        assert_eq!(r.terms[0].term, "CPU");
+        assert_eq!(r.terms[0].count, 2);
+        let r = extractor().extract("I.E.E.E standards");
+        assert_eq!(r.terms[0].term, "I.E.E.E");
+        assert_eq!(r.terms[0].normalized, "ieee");
+    }
+
     /// Tiny deterministic PRNG (no extra dependencies).
     struct Lcg(u64);
 
@@ -197,6 +264,12 @@ mod tests {
             "maxRetry",
             "L2",
             "x",
+            "R.A.M",
+            "R",
+            "A",
+            "M",
+            "FILTER",
+            "III",
         ];
         let e = extractor();
         let mut rng = Lcg(0xdec0_de42);
@@ -216,7 +289,11 @@ mod tests {
                     assert!(input.is_char_boundary(s.start) && input.is_char_boundary(s.end));
                     let raw = s.slice(&input).unwrap_or_default();
                     assert!(!raw.is_empty());
-                    assert_eq!(raw.to_ascii_lowercase(), t.normalized, "{input:?}");
+                    assert_eq!(
+                        matchers::normalize_term(raw, t.kind),
+                        t.normalized,
+                        "{input:?}"
+                    );
                 }
             }
         }

@@ -8,6 +8,27 @@
 //! one built from the embedded `logs` profile ([`logs_extractor`]).
 //! `scratee-core` itself stays free of log-specific code.
 //!
+//! # Ranking
+//!
+//! `scratee-core` scores terms by kind, frequency and context. Log triage
+//! needs the rare root cause, not the line that repeats a thousand times,
+//! so [`extract_normalized`] then rescales each score (in the core's raw
+//! score space, so scores stay in `[0, 1]`):
+//!
+//! * `error_code` and `cve_id` terms: × [`ERROR_KIND_BOOST`];
+//! * terms on a failure line ([`NormalizedLog::failure_lines`]):
+//!   × [`FAILURE_LINE_BOOST`]; `identifier` terms found only on other lines
+//!   (context): × [`CONTEXT_IDENTIFIER_PENALTY`]. Both apply only when the
+//!   log has a failure line;
+//! * with at least [`UBIQUITY_MIN_LINES`] processed lines, `identifier`
+//!   terms on more than 80% of them (component names, per-line constants):
+//!   × [`UBIQUITOUS_IDENTIFIER_PENALTY`].
+//!
+//! So a single `ERR_DATA_INSERT` or `ClassCastException` on a failure line
+//! outranks routine identifiers such as `TIME_TICK` or `oldVal` that only
+//! repeat around it. Terms are then re-sorted (score desc, term asc, kind
+//! asc) before `top_k` applies.
+//!
 //! # Offsets
 //!
 //! Every `Span` in [`LogExtractionResult::terms`] is a UTF-8 byte range into
@@ -101,6 +122,23 @@ pub struct LogExtractionResult {
     pub metadata_tags: Vec<String>,
 }
 
+/// Score factor for `error_code` and `cve_id` terms.
+pub const ERROR_KIND_BOOST: f64 = 2.0;
+
+/// Score factor for terms with an occurrence on a failure line.
+pub const FAILURE_LINE_BOOST: f64 = 1.5;
+
+/// Score factor for `identifier` terms found only on non-failure lines of
+/// a log that has failure lines.
+pub const CONTEXT_IDENTIFIER_PENALTY: f64 = 0.6;
+
+/// Score factor for `identifier` terms on more than 80% of the processed
+/// lines, once there are at least [`UBIQUITY_MIN_LINES`] of them.
+pub const UBIQUITOUS_IDENTIFIER_PENALTY: f64 = 0.05;
+
+/// Minimum processed lines before [`UBIQUITOUS_IDENTIFIER_PENALTY`] applies.
+pub const UBIQUITY_MIN_LINES: usize = 20;
+
 /// Builds an [`Extractor`] for the embedded `logs` profile.
 ///
 /// # Errors
@@ -160,22 +198,29 @@ pub fn extract_log_file(
     extract_log_bytes(extractor, &bytes, options)
 }
 
-/// Extracts terms from an already normalized log, keeping at most `top_k`.
+/// Extracts terms from an already normalized log, ranks them for triage
+/// (see [Ranking](crate#ranking)), and keeps at most `top_k`.
 #[must_use]
 pub fn extract_normalized(
     extractor: &Extractor,
     log: &NormalizedLog,
     top_k: Option<usize>,
 ) -> LogExtractionResult {
-    let mut core = extractor.extract(&log.text);
-    if let Some(k) = top_k {
-        core.terms.truncate(k);
-    }
-    let metadata_tags = scratee_core::scorer::metadata_tags(&core.terms);
-    let terms = core
+    let core = extractor.extract(&log.text);
+    let mut terms: Vec<LogTerm> = core
         .terms
         .into_iter()
         .map(|term| with_lines(term, log))
+        .collect();
+    rerank(&mut terms, log, extractor.profile().scoring.saturation_k);
+    if let Some(k) = top_k {
+        terms.truncate(k);
+    }
+    let mut seen = BTreeSet::new();
+    let metadata_tags = terms
+        .iter()
+        .filter(|t| seen.insert(t.normalized.as_str()))
+        .map(|t| t.normalized.clone())
         .collect();
 
     LogExtractionResult {
@@ -190,6 +235,54 @@ pub fn extract_normalized(
         terms,
         metadata_tags,
     }
+}
+
+/// Applies the log ranking factors to every term, then sorts by score
+/// desc (`total_cmp`), term asc, kind asc.
+fn rerank(terms: &mut [LogTerm], log: &NormalizedLog, saturation_k: f64) {
+    let has_failures = !log.failure_lines.is_empty();
+    let ubiquity_applies = log.processed_lines >= UBIQUITY_MIN_LINES;
+    for term in terms.iter_mut() {
+        let on_failure_line = term
+            .lines
+            .iter()
+            .any(|line| log.failure_lines.binary_search(line).is_ok());
+        let identifier = term.kind == TermKind::Identifier;
+        let mut factor = 1.0;
+        if matches!(term.kind, TermKind::ErrorCode | TermKind::CveId) {
+            factor *= ERROR_KIND_BOOST;
+        }
+        if has_failures {
+            if on_failure_line {
+                factor *= FAILURE_LINE_BOOST;
+            } else if identifier {
+                factor *= CONTEXT_IDENTIFIER_PENALTY;
+            }
+        }
+        // More than 80% of the processed lines.
+        if identifier && ubiquity_applies && term.lines.len() * 5 > log.processed_lines * 4 {
+            factor *= UBIQUITOUS_IDENTIFIER_PENALTY;
+        }
+        term.score = rescale(term.score, factor, saturation_k);
+    }
+    terms.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| a.term.cmp(&b.term))
+            .then_with(|| a.kind.cmp(&b.kind))
+    });
+}
+
+/// Multiplies the raw score behind `score = raw / (raw + k)` by `factor`
+/// and normalizes it again with `scratee-core`'s scorer.
+fn rescale(score: f64, factor: f64, saturation_k: f64) -> f64 {
+    #[allow(clippy::float_cmp)] // Exactly 1.0 means "no factor applied".
+    let unchanged = factor == 1.0;
+    if unchanged || !(score > 0.0 && score < 1.0) {
+        return score;
+    }
+    let raw = saturation_k * score / (1.0 - score);
+    scratee_core::scorer::normalize(raw * factor, saturation_k)
 }
 
 fn with_lines(term: ExtractedTerm, log: &NormalizedLog) -> LogTerm {

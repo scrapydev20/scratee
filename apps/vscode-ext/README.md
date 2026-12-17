@@ -43,8 +43,8 @@ npm run compile
 npm test
 
 # 3. Package and install.
-npm run package                                # writes scratee-0.1.0.vsix
-code --install-extension scratee-0.1.0.vsix
+npm run package                                # writes scratee-0.2.0.vsix
+code --install-extension scratee-0.2.0.vsix
 ```
 
 Reload VS Code after installing. To uninstall, run `code --uninstall-extension scratee-local.scratee`.

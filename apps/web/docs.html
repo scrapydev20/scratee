@@ -58,7 +58,7 @@
   </aside>
 
   <main class="docs-body" id="docs-main">
-    <p class="eyebrow">Docs · v0.1.0</p>
+    <p class="eyebrow">Docs · v0.2.0</p>
     <h1 class="gradient-text">SCRATEE reference</h1>
     <p class="section-lede">
       SCRATEE extracts exact technical identifiers (CVE and standard IDs, error codes, function symbols, identifiers
@@ -89,7 +89,7 @@ irm https://scratee.scrapydev20.com/install.ps1 | iex</code></pre>
         <table class="docs-table">
           <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
           <tbody>
-            <tr><td><code>SCRATEE_VERSION</code></td><td>Release tag to install, such as <code>v0.1.0</code>. Default: the latest release.</td></tr>
+            <tr><td><code>SCRATEE_VERSION</code></td><td>Release tag to install, such as <code>v0.2.0</code>. Default: the latest release.</td></tr>
             <tr><td><code>SCRATEE_INSTALL_DIR</code></td><td>Install directory. Default: <code>~/.local/bin</code>, or <code>%LOCALAPPDATA%\scratee\bin</code> on Windows.</td></tr>
           </tbody>
         </table>
@@ -105,7 +105,9 @@ irm https://scratee.scrapydev20.com/install.ps1 | iex</code></pre>
     <!-- ===================== CLI ===================== -->
     <section id="cli" aria-labelledby="h-cli">
       <h2 id="h-cli">CLI: <code>scratee</code></h2>
-<pre class="code mono"><code>scratee extract &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--focus-failures] [--pretty] [--jsonl]
+<pre class="code mono"><code>scratee extract &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--focus-failures]
+                [--format &lt;auto|table|json&gt;] [--json] [--pretty] [--jsonl]
+                [--color &lt;auto|always|never&gt;] [--all-spans | --max-spans &lt;N&gt;] [-o &lt;FILE&gt;]
 scratee --version</code></pre>
       <div class="table-scroll">
         <table class="docs-table">
@@ -115,14 +117,21 @@ scratee --version</code></pre>
             <tr><td><code>--profile &lt;NAME|FILE&gt;</code></td><td><code>default-tech</code> or <code>logs</code>, or a path to a TOML profile. It then applies to every file. Default: <code>default-tech</code>, and <code>logs</code> for <code>.log</code> files.</td></tr>
             <tr><td><code>--top-k &lt;N&gt;</code></td><td>Keep at most <code>N</code> terms per document, per PDF page and in the PDF summary. Alias: <code>--top</code>.</td></tr>
             <tr><td><code>--focus-failures</code></td><td><code>.log</code> files only: keep failure lines plus 3 lines of context on each side.</td></tr>
-            <tr><td><code>--pretty</code></td><td>Pretty-print the JSON report. Cannot be combined with <code>--jsonl</code>.</td></tr>
-            <tr><td><code>--jsonl</code></td><td>One self-contained JSON object per document, one per line.</td></tr>
+            <tr><td><code>--format &lt;auto|table|json&gt;</code></td><td><code>auto</code> (default): a compact table on a terminal, compact JSON when piped or redirected, so scripts keep working. <code>--json</code> is short for <code>--format json</code>.</td></tr>
+            <tr><td><code>--pretty</code></td><td>Pretty-print the JSON report (implies JSON). Cannot be combined with <code>--jsonl</code>.</td></tr>
+            <tr><td><code>--jsonl</code></td><td>One self-contained JSON object per document, one per line (implies JSON).</td></tr>
+            <tr><td><code>--color &lt;auto|always|never&gt;</code></td><td>Table colors. <code>auto</code> colors only on a terminal and respects <code>NO_COLOR</code> and <code>CLICOLOR_FORCE</code>. JSON is never colored.</td></tr>
+            <tr><td><code>--max-spans &lt;N&gt;</code>, <code>--all-spans</code></td><td>JSON lists at most 5 <code>spans</code> (and log <code>lines</code>) per term by default, keeps the exact <code>count</code>, and marks capped terms with <code>"spans_truncated": true</code>. Change the cap, or remove it.</td></tr>
+            <tr><td><code>-o, --output &lt;FILE&gt;</code></td><td>Write indented JSON (JSONL with <code>--jsonl</code>) to a file as UTF-8 and print one confirmation line to stderr. Use it instead of <code>&gt;</code> in Windows PowerShell 5.1, which writes UTF-16.</td></tr>
           </tbody>
         </table>
       </div>
-<pre class="code mono"><code><span class="c"># A failed CI build: logs profile, failure windows only</span>
+<pre class="code mono"><code><span class="c"># A failed CI build: logs profile, failure windows only (a table in the terminal)</span>
 npm test 2&gt;&amp;1 | tee build.log
-scratee extract build.log --focus-failures --top-k 20 --pretty
+scratee extract build.log --focus-failures
+
+<span class="c"># Save the result as UTF-8 JSON</span>
+scratee extract build.log --focus-failures --top-k 20 -o triage.json
 
 <span class="c"># Markdown or PDF</span>
 scratee extract docs/spec.md --top-k 10
@@ -130,6 +139,17 @@ scratee extract whitepaper.pdf --top-k 25 --pretty
 
 <span class="c"># A docs tree for a RAG ingestion job</span>
 scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
+      <p>On a terminal the default output is a compact table, with no borders or full-screen UI:</p>
+<pre class="code mono"><code>scratee 0.2.0 · Android_2k.log · logs · 89 of 2000 lines · 5 terms
+
+#  term                     kind        score  count
+1  AndroidRuntimeException  error_code  0.808      3
+2  ClassCastException       error_code  0.667      1
+3  SYSTEM_INFO              identifier  0.662      6
+4  quick_settings           identifier  0.662      6
+5  UI                       acronym     0.606      6
+
+<span class="c">pass --json to pipe or -o result.json to export</span></code></pre>
       <p>
         The CLI does not read standard input, so save piped output to a file first. Exit codes: <code>0</code> on success
         (also when a downstream pipe such as <code>head</code> closes early), <code>1</code> on a runtime error with an
@@ -140,9 +160,9 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
     <!-- ===================== Output ===================== -->
     <section id="output" aria-labelledby="h-output">
       <h2 id="h-output">Output</h2>
-      <p>The default output is one report. Each entry in <code>documents</code> depends on the file type. For <code>scratee extract fixtures/sample-doc.md --top-k 3</code>, trimmed to the third term:</p>
+      <p>JSON output (piped, <code>--json</code>, <code>--pretty</code> or <code>-o</code>) is one report. Each entry in <code>documents</code> depends on the file type. For <code>scratee extract fixtures/sample-doc.md --top-k 3 --pretty</code>, trimmed to the third term:</p>
 <pre class="code mono"><code>{
-  "engine_version": "0.1.0",
+  "engine_version": "0.2.0",
   "profile": "default-tech",
   "files_processed": 1,
   "documents": [
@@ -167,7 +187,9 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
       <ul>
         <li><code>terms</code> are sorted by <code>score</code> (in <code>[0, 1]</code>) descending, then <code>term</code>, then <code>kind</code>.</li>
         <li><code>spans</code> are UTF-8 byte offsets, end exclusive. For Markdown and text, <code>input[start..end]</code> is the term on the original bytes, including after multi-byte characters.</li>
+        <li>Each term lists at most its first 5 <code>spans</code> unless you pass <code>--all-spans</code>; <code>count</code> stays exact, and a capped term carries <code>"spans_truncated": true</code>.</li>
         <li><code>metadata_tags</code> are the deduplicated <code>normalized</code> values in rank order, ready for search filters.</li>
+        <li>The top-level <code>profile</code> is the profile every document used (<code>logs</code> for a single <code>.log</code> file), or <code>"mixed"</code> when a run mixes profiles; a document only carries its own <code>profile</code> when it differs.</li>
         <li>A <strong>log</strong> document adds <code>"format": "log"</code>, <code>total_lines</code>, <code>processed_lines</code>, <code>json_lines_detected</code>, <code>ansi_stripped</code> and <code>normalized_bytes</code>, and each term lists its 1-indexed input <code>lines</code>.</li>
         <li>A <strong>PDF</strong> document adds <code>"format": "pdf"</code>, <code>total_pages</code>, <code>pages_with_text</code>, <code>is_likely_scanned</code>, <code>warnings</code>, summary terms with <code>pages</code> instead of spans, and <code>pages[]</code> with per-page terms and spans.</li>
       </ul>
@@ -179,16 +201,26 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
       <p>Every log line is normalized before extraction, and spans index the normalized text:</p>
       <ul>
         <li>ANSI escape sequences (colors, cursor moves, OSC hyperlinks) and control characters are removed.</li>
+        <li>Syslog framing (<code>Dec 24 06:55:46 LabSZ sshd[24200]:</code>) and Android logcat framing (<code>03-17 16:13:45.466 1702 17632 W ActivityManager:</code>) are stripped, so host names and component tags never become terms.</li>
         <li>A line that is a JSON object (Splunk, Cloudflare, Vercel, Datadog, Docker NDJSON) is replaced by its payload values (<code>message</code>, <code>msg</code>, <code>error</code>, <code>stack</code>, <code>exception</code>, <code>reason</code>, <code>level</code>, <code>code</code> and similar), so keys such as <code>trace_id</code> never become terms.</li>
         <li>URLs, ISO-8601 and syslog timestamps, UUIDs, Cloudflare Ray IDs and long hex strings such as commit SHAs become spaces.</li>
         <li>Qualified names are split: <code>java.lang.NullPointerException</code> yields <code>NullPointerException</code>.</li>
         <li>Invalid UTF-8 is replaced with <code>U+FFFD</code> instead of failing.</li>
       </ul>
       <p>
-        <code>--focus-failures</code> (<code>focus_failures</code> in the API, MCP and WASM) keeps lines containing
+        <code>--focus-failures</code> (<code>focus_failures</code> in the API, MCP and WASM) keeps failure lines plus 3
+        lines on each side. A failure line has an Android logcat <code>E</code> or <code>F</code> severity, or contains
         <code>error</code>, <code>fatal</code>, <code>panic</code>, <code>exception</code>, <code>fail</code>,
-        <code>killed</code>, <code>timeout</code>, <code>errno</code>, <code>exit code</code>, <code>traceback</code> and
-        similar markers (case-insensitive), plus 3 lines on each side. A log with no failures then has no terms.
+        <code>crashed</code>, <code>exited abnormally</code>, <code>alert</code>, <code>oom</code>,
+        <code>reset by peer</code>, <code>killed</code>, <code>timeout</code>, <code>errno</code>,
+        <code>exit code</code>, <code>traceback</code> or similar markers (case-insensitive). Init lines such as
+        <code>SIMD FPU exception support... done.</code> do not count. A log with no failures then has no terms.
+      </p>
+      <p>
+        Ranking favors the root cause: error codes and CVE IDs, and terms on failure lines, rank above identifiers
+        that only repeat in the surrounding context, and identifiers on more than 80% of the lines sink to the
+        bottom. A single <code>ERR_DATA_INSERT</code> or <code>ClassCastException</code> outranks
+        <code>TIME_TICK</code> or <code>oldVal</code> noise.
       </p>
     </section>
 
@@ -197,6 +229,7 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
       <h2 id="h-pdf">PDFs (<code>scratee-pdf</code>)</h2>
       <ul>
         <li>Page text is read with the pure-Rust <code>lopdf</code> parser and extracted page by page. Line endings are normalized, control characters removed, and identifiers wrapped after <code>-</code> or <code>_</code> are rejoined (<code>CVE-2026-</code> + <code>18421</code>).</li>
+        <li>LaTeX small caps split by text extraction (<code>O NGARO</code>, <code>L ISKOV</code>, <code>E UROSYS</code> in USENIX and ACM bibliographies) are rejoined into <code>Ongaro</code>, <code>Liskov</code>, <code>Eurosys</code>, so they never rank as acronyms, while <code>A TCP</code> and <code>I O</code> stay as they are.</li>
         <li>A PDF with no extractable text is not an error: it reports <code>"is_likely_scanned": true</code> and a warning. There is no OCR.</li>
         <li>Password-protected, corrupted and non-PDF files fail with a one-line error. PDFs with only an owner password are read.</li>
         <li>Work is bounded: 256 MiB of decompressed content and 10,000 pages per document in the CLI and library, and 64 MiB in the HTTP API and WebAssembly.</li>
@@ -217,7 +250,7 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
             <tr><td><span class="kind kind-error_code">error_code</span></td><td><code>E0382</code>, <code>ERR_CONNECTION_RESET</code>, <code>HTTP_429</code>, <code>ECONNREFUSED</code>; with <code>logs</code> also <code>SIGKILL</code>, <code>OOMKilled</code>, <code>TS2322</code>, <code>TypeError</code></td></tr>
             <tr><td><span class="kind kind-function_symbol">function_symbol</span></td><td><code>parseFlow()</code>, <code>pkg.method()</code>, <code>std::mem::drop</code></td></tr>
             <tr><td><span class="kind kind-identifier">identifier</span></td><td><code>snake_case</code>, <code>camelCase</code>, <code>PascalCase</code>, <code>SCREAMING_SNAKE_CASE</code></td></tr>
-            <tr><td><span class="kind kind-acronym">acronym</span></td><td><code>RAG</code>, <code>BM25</code>, <code>TLS</code>, <code>2FA</code> (2 to 6 uppercase letters or digits, minus stopwords)</td></tr>
+            <tr><td><span class="kind kind-acronym">acronym</span></td><td><code>RAG</code>, <code>BM25</code>, <code>TLS</code>, <code>2FA</code> (2 to 6 uppercase letters or digits, minus stopwords such as <code>FILTER</code>, <code>STATUS</code> and Roman numerals), and dotted <code>R.A.M.</code>, which merges with <code>RAM</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -250,8 +283,8 @@ claude mcp add scratee -- "$(which scratee-mcp)"
         <table class="docs-table">
           <thead><tr><th scope="col">Tool</th><th scope="col">Arguments</th><th scope="col">Returns</th></tr></thead>
           <tbody>
-            <tr><td><code>extract_text</code></td><td><code>text</code> (up to 2 MiB), <code>top_k?</code></td><td>An extraction result for Markdown or text</td></tr>
-            <tr><td><code>extract_file</code></td><td><code>path</code>, <code>top_k?</code>, <code>focus_failures?</code></td><td><code>.md</code>/<code>.mdx</code>/<code>.txt</code> up to 2 MiB, <code>.pdf</code> up to 10 MiB, <code>.log</code> up to 5 MiB (<code>logs</code> profile)</td></tr>
+            <tr><td><code>extract_text</code></td><td><code>text</code> (up to 2 MiB), <code>top_k?</code>, <code>all_spans?</code></td><td>An extraction result for Markdown or text</td></tr>
+            <tr><td><code>extract_file</code></td><td><code>path</code>, <code>top_k?</code>, <code>focus_failures?</code>, <code>all_spans?</code></td><td><code>.md</code>/<code>.mdx</code>/<code>.txt</code> up to 2 MiB, <code>.pdf</code> up to 10 MiB, <code>.log</code> up to 5 MiB (<code>logs</code> profile)</td></tr>
             <tr><td><code>engine_info</code></td><td>none</td><td><code>engine_version</code>, <code>profile</code>, <code>log_profile</code>, <code>supported_extensions</code></td></tr>
           </tbody>
         </table>
@@ -277,7 +310,7 @@ curl -s localhost:3000/v1/extract -H 'content-type: application/json' \
         <table class="docs-table">
           <thead><tr><th scope="col">Route</th><th scope="col">Request</th><th scope="col">Response</th><th scope="col">Body limit</th></tr></thead>
           <tbody>
-            <tr><td><code>GET /health</code></td><td>none</td><td><code>{"status":"ok","version":"0.1.0"}</code></td><td>none</td></tr>
+            <tr><td><code>GET /health</code></td><td>none</td><td><code>{"status":"ok","version":"0.2.0"}</code></td><td>none</td></tr>
             <tr><td><code>POST /v1/extract</code></td><td>JSON <code>{ "text", "top_k"? }</code></td><td>Extraction result (<code>default-tech</code>)</td><td>2 MiB</td></tr>
             <tr><td><code>POST /v1/extract/log</code></td><td>JSON <code>{ "text", "top_k"?, "focus_failures"? }</code></td><td>Log result (<code>logs</code>)</td><td>5 MiB</td></tr>
             <tr><td><code>POST /v1/extract/pdf?top_k=N</code></td><td>Raw bytes, <code>application/pdf</code> or <code>application/octet-stream</code></td><td>PDF result</td><td>10 MiB</td></tr>
@@ -307,7 +340,7 @@ extract(markdownText, 25);                 <span class="c">// extraction result,
 extract_log(ciLogText, 25, true);          <span class="c">// log result, logs profile, focus_failures on</span>
 normalize_log(ciLogText, true);            <span class="c">// the normalized text that extract_log's spans index</span>
 extract_pdf(new Uint8Array(buffer), 25);   <span class="c">// PDF result; throws on invalid or encrypted PDFs</span>
-version();                                 <span class="c">// "0.1.0"</span></code></pre>
+version();                                 <span class="c">// "0.2.0"</span></code></pre>
       <p>
         Pass <code>undefined</code> for <code>topK</code> to keep every term. Spans are UTF-8 byte offsets, not JavaScript
         string indexes: slice <code>new TextEncoder().encode(text)</code> and decode each piece, or characters such as

@@ -63,7 +63,7 @@ extract(markdownText, 25);                      // ExtractionResult
 extract_pdf(new Uint8Array(buffer), 25);        // PdfExtractionResult
 extract_log(ciLogText, 25, true);               // LogExtractionResult (logs profile)
 normalize_log(ciLogText, true);                 // the text extract_log's spans index
-version();                                      // "0.1.0"
+version();                                      // "0.2.0"
 ```
 
 | Export | Parameters | Returns | Throws |

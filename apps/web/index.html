@@ -91,7 +91,7 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
 <pre class="code mono" tabindex="0"><code id="hero-gha-code"><span class="c"># .github/workflows/ci.yml: summarize failure codes only when a job fails</span>
 - name: Triage build failure
   if: failure()
-  run: scratee extract build.log --focus-failures --top-k 20 --pretty &gt; triage.json</code></pre>
+  run: scratee extract build.log --focus-failures --top-k 20 -o triage.json</code></pre>
         </div>
       </div>
 
@@ -102,7 +102,7 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
           <span class="profile-pill mono is-logs" id="profile-pill" title="Extraction profile for the next run">logs</span>
           <span class="bar-spacer"></span>
           <span class="wasm-state mono" id="wasm-state"><span class="pulse-dot" aria-hidden="true"></span><span id="wasm-state-text">Loading WASM</span></span>
-          <span class="badge mono tnum" id="version-badge" title="scratee-core engine version">v0.1.0</span>
+          <span class="badge mono tnum" id="version-badge" title="scratee-core engine version">v0.2.0</span>
           <span class="kbd-hint mono" id="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
         </div>
 
@@ -148,7 +148,7 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
               <input type="number" id="topk" class="mono tnum" min="0" step="1" value="20" inputmode="numeric" aria-describedby="topk-hint">
             </label>
             <span id="topk-hint" class="hint">empty = all terms</span>
-            <label class="chk" id="focus-wrap" title="Logs only: keep failure lines (error, fatal, panic, exception, failed, killed, timeout, ...) and 3 lines of context on each side.">
+            <label class="chk" id="focus-wrap" title="Logs only: keep failure lines (E/F logcat severity, error, fatal, panic, exception, failed, crashed, timeout, ...) and 3 lines of context on each side.">
               <input type="checkbox" id="focus" checked aria-describedby="focus-hint">
               <span>Focus Failures (±3 lines)</span>
               <span class="hint" id="focus-hint">logs only</span>
@@ -290,7 +290,7 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
             <h3 class="mono">scratee extract --focus-failures</h3>
             <span class="cmp-pill cmp-pill-good mono">local · exact</span>
           </div>
-          <p class="compare-cmd mono">$ scratee extract build.log --focus-failures</p>
+          <p class="compare-cmd mono">$ scratee extract build.log --focus-failures --json</p>
 <pre class="compare-pre mono">{
  <span class="cmp-key">"ansi_stripped"</span>: <span class="cmp-ok">true</span>,
  <span class="cmp-key">"total_lines"</span>: <span class="cmp-ok">38</span>,
@@ -338,15 +338,18 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-cli-code"><span class="c"># Triage a CI log: logs profile, only failure lines ±3 lines of context</span>
-scratee extract ./build.log --focus-failures --top-k 20 --pretty
+<pre class="code mono" tabindex="0"><code id="qs-cli-code"><span class="c"># Triage a CI log: a table of the top terms from failure lines ±3 lines of context</span>
+scratee extract ./build.log --focus-failures
 
-<span class="c"># One Markdown or PDF document, top 25 terms</span>
+<span class="c"># Save it as UTF-8 JSON (safe in Windows PowerShell too)</span>
+scratee extract ./build.log --focus-failures --top-k 20 -o triage.json
+
+<span class="c"># One Markdown or PDF document, top 25 terms as JSON</span>
 scratee extract ./docs/whitepaper.pdf --top-k 25 --pretty
 
 <span class="c"># A whole folder, one JSON object per document (sorted paths)</span>
 scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
-          <p class="code-note">Options: <code>--profile &lt;default-tech|logs|FILE&gt;</code>, <code>--top-k &lt;N&gt;</code> (alias <code>--top</code>), <code>--focus-failures</code>, <code>--pretty</code>, <code>--jsonl</code>. Full reference in the <a href="./docs.html#cli">docs</a>.</p>
+          <p class="code-note">Options: <code>--profile &lt;default-tech|logs|FILE&gt;</code>, <code>--top-k &lt;N&gt;</code> (alias <code>--top</code>), <code>--focus-failures</code>, <code>--format &lt;auto|table|json&gt;</code>, <code>--json</code>, <code>--pretty</code>, <code>--jsonl</code>, <code>--color</code>, <code>--all-spans</code>, <code>-o &lt;FILE&gt;</code>. A table on a terminal, JSON when piped. Full reference in the <a href="./docs.html#cli">docs</a>.</p>
         </div>
 
         <div role="tabpanel" id="qs-gha" aria-labelledby="qs-tab-gha" class="code-panel" hidden>
@@ -362,9 +365,9 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
 - name: Extract failure summary on red build
   if: failure()
   run: |
-    scratee extract build.log --focus-failures --top-k 20 --pretty &gt; triage.json
+    scratee extract build.log --focus-failures --top-k 20 -o triage.json
     cat triage.json &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
-          <p class="code-note">No API keys or network calls inside CI: runs offline on the runner and emits compact JSON for step summaries or downstream agents.</p>
+          <p class="code-note">No API keys or network calls inside CI: runs offline on the runner and writes UTF-8 JSON for step summaries or downstream agents.</p>
         </div>
 
         <div role="tabpanel" id="qs-mcp" aria-labelledby="qs-tab-mcp" class="code-panel" hidden>

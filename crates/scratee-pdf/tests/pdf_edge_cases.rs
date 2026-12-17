@@ -1047,3 +1047,93 @@ mod adversarial {
         }
     }
 }
+
+// ---- LaTeX small caps ------------------------------------------------------------
+
+/// A USENIX/ACM-style bibliography as PDF text extraction returns it: each
+/// small-caps surname and venue split after its first capital.
+const SMALL_CAPS_BIBLIOGRAPHY: &str = "References\n\
+[1] O NGARO , D., AND O USTERHOUT , J. In search of an understandable consensus algorithm. In Proc. ATC (2014), USENIX.\n\
+[2] L ISKOV , B., AND C OWLING , J. Viewstamped replication revisited. Tech. rep., MIT, 2012.\n\
+[3] R UMBLE , S. M., AND O USTERHOUT , J. Log-structured memory for DRAM storage. In Proc. FAST (2014).\n\
+[4] M ORARU , I., A NDERSEN , D. G., AND K AMINSKY , M. There is more consensus in egalitarian parliaments. In Proc. SOSP (2013).\n\
+[5] A GRAWAL , M. K., AND D OUCEUR , J. R. In Proc. E UROSYS (2011). A TCP and RPC study on A GPU cluster.\n";
+
+#[test]
+fn latex_small_caps_do_not_become_acronyms() {
+    let bytes = built(fixtures::text_pdf(&[SMALL_CAPS_BIBLIOGRAPHY]));
+    let pages = texts(&bytes, &PdfOptions::default());
+    let result = extract(&bytes);
+    assert_spans_slice_page_text(&result, &pages);
+
+    let page = &pages[0];
+    for joined in [
+        "Ongaro",
+        "Ousterhout",
+        "Liskov",
+        "Rumble",
+        "Moraru",
+        "Agrawal",
+        "Eurosys",
+    ] {
+        assert!(page.contains(joined), "{joined} missing from {page:?}");
+    }
+    assert!(page.contains("A TCP") && page.contains("A GPU"), "{page:?}");
+
+    let page_terms: Vec<&str> = result.pages[0]
+        .terms
+        .iter()
+        .map(|t| t.term.as_str())
+        .collect();
+    let doc_terms: Vec<&str> = result
+        .summary
+        .terms
+        .iter()
+        .map(|t| t.term.as_str())
+        .collect();
+    for bogus in [
+        "NGARO",
+        "USTERHOUT",
+        "ISKOV",
+        "OWLING",
+        "UMBLE",
+        "ORARU",
+        "NDERSEN",
+        "AMINSKY",
+        "GRAWAL",
+        "OUCEUR",
+        "UROSYS",
+        "ROSYS",
+    ] {
+        let tag = bogus.to_ascii_lowercase();
+        assert!(!page_terms.contains(&bogus), "{bogus} in {page_terms:?}");
+        assert!(!doc_terms.contains(&bogus), "{bogus} in {doc_terms:?}");
+        assert!(!result.pages[0].metadata_tags.contains(&tag), "{tag}");
+        assert!(!result.summary.metadata_tags.contains(&tag), "{tag}");
+    }
+    // Real acronyms survive, including `TCP` and `GPU` after the article `A`.
+    for kept in [
+        "TCP", "GPU", "RPC", "SOSP", "USENIX", "DRAM", "FAST", "ATC", "MIT",
+    ] {
+        assert!(
+            doc_terms.contains(&kept),
+            "{kept} missing from {doc_terms:?}"
+        );
+    }
+    // 2-letter author initials (`J. R.` here, `J.R.` elsewhere) are not acronyms.
+    assert!(!doc_terms.iter().any(|t| t.contains('.')), "{doc_terms:?}");
+
+    // With the pass off, the split tails do become acronyms.
+    let raw_options = PdfOptions {
+        normalize: NormalizeOptions {
+            rejoin_small_caps: false,
+            ..NormalizeOptions::default()
+        },
+        ..PdfOptions::default()
+    };
+    let raw = match extract_pdf_bytes_with_options(&bytes, &extractor(), None, &raw_options) {
+        Ok(r) => r,
+        Err(e) => panic!("{e}"),
+    };
+    assert!(raw.summary.terms.iter().any(|t| t.term == "NGARO"));
+}

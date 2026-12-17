@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -22,9 +22,9 @@ homepage = "https://scratee.scrapydev20.com"
 # Internal crates. `version` sits next to `path` so `cargo publish` can
 # rewrite each one to a crates.io dependency. Bump it with the workspace
 # version above.
-scratee-core = { version = "0.1.0", path = "crates/scratee-core" }
-scratee-log = { version = "0.1.0", path = "crates/scratee-log" }
-scratee-pdf = { version = "0.1.0", path = "crates/scratee-pdf" }
+scratee-core = { version = "0.2.0", path = "crates/scratee-core" }
+scratee-log = { version = "0.2.0", path = "crates/scratee-log" }
+scratee-pdf = { version = "0.2.0", path = "crates/scratee-pdf" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -33,6 +33,10 @@ toml = "0.8"
 thiserror = "2"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+# scratee-cli only: terminal styling for the TTY table (already in the tree
+# through clap). Never add to scratee-core.
+anstream = "1"
+anstyle = "1"
 walkdir = "2"
 criterion = { version = "0.5", features = ["html_reports"] }
 # scratee-pdf only (pure Rust, no C/system libraries). Never add to scratee-core.

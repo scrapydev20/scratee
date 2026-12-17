@@ -2,8 +2,8 @@
   "name": "scratee-wasm",
   "type": "module",
   "description": "WebAssembly bindings for scratee-core, scratee-pdf and scratee-log: term extraction in the browser.",
-  "version": "0.1.0",
-  "license": "MIT",
+  "version": "0.2.0",
+  "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/scrapydev20/scratee"
@@ -14,6 +14,7 @@
     "scratee_wasm.d.ts"
   ],
   "main": "scratee_wasm.js",
+  "homepage": "https://scratee.scrapydev20.com",
   "types": "scratee_wasm.d.ts",
   "sideEffects": [
     "./snippets/*"

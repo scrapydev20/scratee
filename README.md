@@ -42,11 +42,30 @@ Exception in thread "main" java.lang.NullPointerException at com.acme.billing.In
 ```
 
 **After:** keep only failure lines plus 3 lines of context around each,
-strip the noise, and rank what is left:
+strip the noise, and rank what is left. In a terminal you get a compact
+table:
 
-```bash
-scratee extract build.log --focus-failures --top-k 10 --pretty
+```text
+$ scratee extract build.log --focus-failures --top-k 10
+scratee 0.2.0 · build.log · logs · 25 of 38 lines · 10 terms
+
+ #  term                  kind        score  count
+ 1  CrashLoopBackOff      error_code  0.667      1
+ 2  ECONNREFUSED          error_code  0.667      1
+ 3  ERR_CONNECTION_RESET  error_code  0.667      1
+ 4  ETIMEDOUT             error_code  0.667      1
+ 5  NullPointerException  error_code  0.667      1
+ 6  OOMKilled             error_code  0.667      1
+ 7  SIGKILL               error_code  0.667      1
+ 8  TS2322                error_code  0.667      1
+ 9  TypeError             error_code  0.667      1
+10  CVE-2026-18421        cve_id      0.559      1
+
+pass --json to pipe or -o result.json to export
 ```
+
+Piped, or with `--json`, `--pretty` or `-o result.json`, the same run is
+JSON:
 
 ```jsonc
 // Abridged: each term also carries "normalized", "score", "count" and byte "spans".
@@ -57,7 +76,6 @@ scratee extract build.log --focus-failures --top-k 10 --pretty
   "json_lines_detected": 3,
   "ansi_stripped": true,
   "terms": [
-    { "term": "InvoiceService",       "kind": "identifier", "lines": [36] },
     { "term": "CrashLoopBackOff",     "kind": "error_code", "lines": [35] },
     { "term": "ECONNREFUSED",         "kind": "error_code", "lines": [26] },
     { "term": "ERR_CONNECTION_RESET", "kind": "error_code", "lines": [25] },
@@ -66,10 +84,14 @@ scratee extract build.log --focus-failures --top-k 10 --pretty
     { "term": "OOMKilled",            "kind": "error_code", "lines": [34] },
     { "term": "SIGKILL",              "kind": "error_code", "lines": [34] },
     { "term": "TS2322",               "kind": "error_code", "lines": [17] },
-    { "term": "TypeError",            "kind": "error_code", "lines": [25] }
+    { "term": "TypeError",            "kind": "error_code", "lines": [25] },
+    { "term": "CVE-2026-18421",       "kind": "cve_id",     "lines": [37] }
   ]
 }
 ```
+
+Error codes and terms on failure lines rank above identifiers that only
+repeat in the surrounding context, so a single root cause comes first.
 
 The same log, three ways:
 
@@ -87,7 +109,7 @@ In CI, run it only when a job fails:
 ```yaml
 - name: Summarize the failure
   if: failure()
-  run: scratee extract build.log --focus-failures --top-k 20 --pretty > triage.json
+  run: scratee extract build.log --focus-failures --top-k 20 -o triage.json
 ```
 
 ## Install
@@ -102,7 +124,7 @@ In CI, run it only when a job fails:
 The install scripts download the archive for your platform from this
 repository's GitHub Releases, check it against the release's
 `SHA256SUMS.txt`, and install `scratee` and `scratee-mcp` into
-`~/.local/bin` (or `%LOCALAPPDATA%\scratee\bin`). Set `SCRATEE_VERSION=v0.1.0`
+`~/.local/bin` (or `%LOCALAPPDATA%\scratee\bin`). Set `SCRATEE_VERSION=v0.2.0`
 to pin a release and `SCRATEE_INSTALL_DIR` to choose the directory. They
 never ask for `sudo`.
 
@@ -117,17 +139,22 @@ whitepapers and plain text, and serves them to agents and pipelines:
 
 ```bash
 scratee extract ./docs/spec.md --top-k 25 --pretty      # Markdown or text
-scratee extract ./whitepaper.pdf --top-k 25             # PDF: per-page terms plus a document summary
+scratee extract ./whitepaper.pdf --top-k 25 -o pdf.json # PDF: per-page terms plus a document summary
 scratee extract ./docs --jsonl > terms.jsonl            # a folder, one JSON object per file, sorted paths
 ```
 
 ```text
 $ echo 'Patch CVE-2024-3094 before the EIP-1559 rollout; retry on `ECONNREFUSED` via `retryWithBackoff()`.' > note.md
 $ scratee extract note.md
-  ECONNREFUSED        error_code
-  retryWithBackoff()  function_symbol
-  CVE-2024-3094       cve_id
-  EIP-1559            standard_id          (one term per line here; the real output is JSON)
+scratee 0.2.0 · note.md · default-tech · 1 line · 4 terms
+
+#  term                kind             score  count
+1  ECONNREFUSED        error_code       0.442      1
+2  retryWithBackoff()  function_symbol  0.429      1
+3  CVE-2024-3094       cve_id           0.400      1
+4  EIP-1559            standard_id      0.393      1
+
+pass --json to pipe or -o result.json to export
 ```
 
 Inline code ranks first because its context boost is higher than prose.
@@ -145,12 +172,13 @@ Each token is tested against six matchers in order, and the first match wins:
 | `error_code` | `E0382`, `ERR_CONNECTION_RESET`, `HTTP_429`, POSIX errno names such as `ECONNREFUSED`; with the `logs` profile also `SIGKILL`, `OOMKilled`, `TS2322`, `TypeError` |
 | `function_symbol` | `parseFlow()`, `pkg.method()`, `std::mem::drop`, `scratee_core::extract()` |
 | `identifier` | `snake_case`, `camelCase`, `PascalCase`, `SCREAMING_SNAKE_CASE` |
-| `acronym` | `RAG`, `BM25`, `TLS`, `2FA` (2 to 6 uppercase letters or digits, minus stopwords) |
+| `acronym` | `RAG`, `BM25`, `TLS`, `2FA` (2 to 6 uppercase letters or digits, minus stopwords such as `FILTER`, `STATUS` and Roman numerals), and dotted forms such as `R.A.M.`, which merge with `RAM` |
 
 The tokenizer is Markdown-aware and never copies or rewrites the input.
 Headings, inline code and fenced code score higher than prose. HTML comments,
 link URLs and reference definitions are skipped, and ordinary capitalized
-words such as `However` or `Linux` are ignored.
+words such as `However` or `Linux` are ignored. So are shouted header words
+(`SMART`, `REPORT`) and author initials such as `J.R.`.
 
 Two profiles are embedded and set weights, boosts, limits and stopwords:
 [`default-tech`](crates/scratee-core/profiles/default-tech.toml) for documents
@@ -161,10 +189,17 @@ name or your own TOML file with `--profile`.
 
 For Markdown and text, every span satisfies `input[start..end]` equals the
 term, on the original bytes, including in multi-byte UTF-8 text such as
-`café`, `東京` or `🚀`. Logs and PDFs are normalized first (ANSI codes, IDs and
-JSON keys removed; PDF hyphenation rejoined), and their spans index that
+`café`, `東京` or `🚀`. (A dotted acronym's span covers `R.A.M`, while its
+`normalized` tag is `ram`.) Logs and PDFs are normalized first (ANSI codes,
+IDs, JSON keys and syslog or logcat framing removed; PDF hyphenation and
+LaTeX small caps such as `O NGARO` rejoined), and their spans index that
 normalized text, which the adapters return. Log terms also list their
 1-indexed `lines` in the original file, and PDF terms list their pages.
+
+The libraries always return every span. The CLI and MCP server list the
+first 5 per term by default, keep the exact `count`, and mark capped terms
+with `"spans_truncated": true`; pass `--all-spans` (CLI) or
+`"all_spans": true` (MCP) for the full list.
 
 ## Workspace crates
 
@@ -174,9 +209,9 @@ the same JSON for the same input.
 | Crate | Install / use | What it is |
 |---|---|---|
 | [`scratee-core`](crates/scratee-core) | `cargo add scratee-core` | The engine: Markdown-aware tokenizer, 6 ordered matchers, deterministic scoring, byte spans. Synchronous, with no I/O, network, async runtime or logging. |
-| [`scratee-log`](crates/scratee-log) | `cargo add scratee-log` | Log adapter: strips ANSI codes, timestamps, UUIDs, URLs and hex IDs, unwraps NDJSON (Splunk, Vercel, Cloudflare, Datadog, Docker), keeps failure windows, and runs the `logs` profile. Compiles to `wasm32`. |
-| [`scratee-pdf`](crates/scratee-pdf) | `cargo add scratee-pdf` | PDF adapter: reads page text with the pure-Rust `lopdf` parser, normalizes it, and extracts terms per page plus a document summary. Flags scanned PDFs instead of guessing. |
-| [`scratee`](crates/scratee-cli) (in `crates/scratee-cli`) | `cargo install scratee` | The `scratee` CLI for terminals and CI: files or folders in, JSON or JSONL out. |
+| [`scratee-log`](crates/scratee-log) | `cargo add scratee-log` | Log adapter: strips ANSI codes, timestamps, syslog and Android logcat framing, UUIDs, URLs and hex IDs, unwraps NDJSON (Splunk, Vercel, Cloudflare, Datadog, Docker), keeps failure windows, ranks root causes above repeated context, and runs the `logs` profile. Compiles to `wasm32`. |
+| [`scratee-pdf`](crates/scratee-pdf) | `cargo add scratee-pdf` | PDF adapter: reads page text with the pure-Rust `lopdf` parser, normalizes it (including LaTeX small caps), and extracts terms per page plus a document summary. Flags scanned PDFs instead of guessing. |
+| [`scratee`](crates/scratee-cli) (in `crates/scratee-cli`) | `cargo install scratee` | The `scratee` CLI for terminals and CI: files or folders in; a compact table on a terminal, JSON or JSONL when piped or written with `-o`. |
 | [`scratee-mcp`](crates/scratee-mcp) | `cargo install scratee-mcp` | Local MCP server over `stdio` with `extract_text`, `extract_file` and `engine_info` tools, for Claude Code, Cursor and other agents. |
 | [`scratee-api`](crates/scratee-api) | [`Dockerfile`](Dockerfile) (not on crates.io) | Thin, stateless Axum HTTP API: `GET /health`, `POST /v1/extract`, `/v1/extract/log`, `/v1/extract/pdf`. Never logs request bodies or terms. |
 | [`scratee-wasm`](crates/scratee-wasm) | Built with `wasm-pack` (not on crates.io) | WebAssembly bindings that power the [live playground](https://scratee.scrapydev20.com) ([`apps/web`](apps/web)) and the VS Code extension ([`apps/vscode-ext`](apps/vscode-ext)). |
@@ -191,6 +226,7 @@ let input = "Retry on `ECONNREFUSED` via `retryWithBackoff()`.";
 let result = extractor.extract(input);
 for term in &result.terms {
     for span in &term.spans {
+        // (Dotted acronyms such as `R.A.M` also drop their dots: `ram`.)
         assert_eq!(input[span.start..span.end].to_ascii_lowercase(), term.normalized);
     }
 }

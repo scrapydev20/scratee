@@ -310,6 +310,200 @@ fn file_api_reads_logs_and_reports_clean_errors() {
     assert!(!err.contains("secret-name"), "{err}");
 }
 
+// ---- real-world formats: framing, failure windows, ranking -----------------------
+
+fn rank_of(r: &LogExtractionResult, term: &str) -> usize {
+    match r.terms.iter().position(|t| t.term == term) {
+        Some(i) => i,
+        None => panic!("{term} missing from {:?}", terms(r)),
+    }
+}
+
+/// Modeled on OpenSSH `auth.log` (LogHub SSH_2k): the static host `LabSZ`
+/// and the `sshd[pid]` wrapper are framing, not terms.
+#[test]
+fn openssh_syslog_framing_is_stripped() {
+    let input = "\
+Dec 24 06:55:46 LabSZ sshd[24200]: reverse mapping checking getaddrinfo for ns.example.com [173.234.31.186] failed - POSSIBLE BREAK-IN ATTEMPT!
+Dec 24 06:55:46 LabSZ sshd[24200]: Invalid user webmaster from 173.234.31.186
+Dec 24 06:55:46 LabSZ sshd[24200]: input_userauth_request: invalid user webmaster [preauth]
+Dec 24 06:55:46 LabSZ sshd[24200]: pam_unix(sshd:auth): check pass; user unknown
+Dec 24 06:55:48 LabSZ sshd[24200]: Failed password for invalid user webmaster from 173.234.31.186 port 38926 ssh2
+Dec 24 07:51:15 LabSZ sshd[24324]: error: Received disconnect from 195.154.37.122: 3: com.jcraft.jsch.JSchException: Auth fail [preauth]
+Dec 24 07:51:20 LabSZ sshd[24326]: Connection closed by 195.154.37.122 [preauth]
+";
+    for options in [LogOptions::default(), focus()] {
+        let r = run(input, options);
+        let found = terms(&r);
+        for absent in ["LabSZ", "sshd", "POSSIBLE", "ATTEMPT", "jcraft", "jsch"] {
+            assert!(!found.contains(&absent), "{absent} in {found:?}");
+        }
+        assert_eq!(
+            r.terms.first().map(|t| t.term.as_str()),
+            Some("JSchException")
+        );
+        assert_eq!(kind_of(&r, "JSchException"), Some(TermKind::ErrorCode));
+        assert_eq!(r.terms[0].lines, vec![6]);
+        assert_spans_valid(input, options, &r);
+    }
+    let log = normalize_log_with(input, &LogOptions::default());
+    assert!(
+        !log.text.contains("LabSZ") && !log.text.contains("sshd["),
+        "{}",
+        log.text
+    );
+}
+
+/// Modeled on Linux syslog (LogHub Linux_2k): `sshd(pam_unix)` framing,
+/// a benign kernel capability line, and a real `logrotate` failure.
+#[test]
+fn linux_syslog_framing_and_benign_init_lines() {
+    let mut lines: Vec<String> = (0..12)
+        .map(|i| {
+            format!("Jul 27 14:41:{i:02} combo kernel: PCI: probing bus {i} with BIOS ACPI tables")
+        })
+        .collect();
+    lines[2] =
+        "Jul 27 14:41:57 combo kernel: Enabling unmasked SIMD FPU exception support... done."
+            .to_owned();
+    lines[9] = "Jan 05 04:06:20 combo logrotate: ALERT exited abnormally with [1]".to_owned();
+    lines[11] =
+        "Jan 04 15:16:01 combo sshd(pam_unix)[19939]: session opened for user root by (uid=0)"
+            .to_owned();
+    let input = lines.join("\n");
+
+    let log = normalize_log_with(&input, &LogOptions::default());
+    assert_eq!(log.failure_lines, vec![10], "only the logrotate line fails");
+    for framing in [
+        "combo",
+        "kernel:",
+        "sshd(",
+        "pam_unix",
+        "logrotate",
+        "19939",
+    ] {
+        assert!(!log.text.contains(framing), "{framing} in {:?}", log.text);
+    }
+
+    let focused = run(&input, focus());
+    // Lines 7..=12 around line 10; the SIMD line (3) opens no window.
+    assert_eq!(
+        normalize_log_with(&input, &focus()).source_lines,
+        (7..=12).collect::<Vec<_>>()
+    );
+    assert_eq!(focused.processed_lines, 6);
+    let found = terms(&focused);
+    for absent in ["SIMD", "FPU", "pam_unix", "combo"] {
+        assert!(!found.contains(&absent), "{absent} in {found:?}");
+    }
+    // The SIMD line still yields its acronyms when every line is kept.
+    let all = run(&input, LogOptions::default());
+    assert!(terms(&all).contains(&"SIMD"));
+    assert_spans_valid(&input, focus(), &focused);
+    assert_spans_valid(&input, LogOptions::default(), &all);
+}
+
+/// Modeled on a pipe-delimited Android app log (LogHub HealthApp_2k): a
+/// single `ERR_DATA_INSERT` outranks routine identifiers that repeat in the
+/// surrounding context.
+#[test]
+fn pipe_delimited_error_code_outranks_repeated_context() {
+    let mut lines = vec![
+        "20171223-22:19:58:381|HiH_HiHealthDataInsertStore|30002312|saveStatData() type =40004,statClient = 2",
+        "20171223-22:19:58:406|HiH_HiHealthDataInsertStore|30002312|bulkSaveDetailHiHealthData() size = 4,totalTime = 30",
+        "20171223-22:19:58:411|HiH_HiHealthBinder|30002312|insertHiHealthData() bulkSaveDetailHiHealthData fail errorCode = 4,errorMessage = ERR_DATA_INSERT",
+        "20171223-22:19:58:411|HiH_HiHealthBinder|30002312|insertHiHealthData() end totalTime = 45",
+    ];
+    for _ in 0..5 {
+        lines.push("20171223-22:19:58:428|HiH_HiSyncControl|30002312|initUserPrivacy the userPrivacy switch is open, start push user data!");
+        lines.push("20171223-22:33:0:103|Step_LSC|30002312|processHandleBroadcastAction action:android.intent.action.TIME_TICK");
+    }
+    let input = lines.join("\n");
+    for options in [LogOptions::default(), focus()] {
+        let r = run(&input, options);
+        let err = rank_of(&r, "ERR_DATA_INSERT");
+        assert_eq!(err, 0, "{:?}", terms(&r));
+        assert!(err < rank_of(&r, "initUserPrivacy"));
+        assert!(err < rank_of(&r, "TIME_TICK"));
+        assert_spans_valid(&input, options, &r);
+    }
+}
+
+/// Modeled on Android logcat (LogHub Android_2k): component tags are
+/// framing, `E` severity and `crashed service` open failure windows, and a
+/// single `ClassCastException` outranks `oldVal`/`newVal` noise.
+#[test]
+fn android_logcat_failures_and_ranking() {
+    let status = "03-17 16:13:47.736  2227  2227 I PhoneStatusBar: setSystemUiVisibility vis=0 mask=1 oldVal=40000500 newVal=40000500 diff=0";
+    let mut lines = vec![status; 30];
+    lines[3] = "03-17 16:13:45.466  1702 17632 W ActivityManager: java.lang.ClassCastException: android.os.BinderProxy cannot be cast to com.android.server.am.ActivityRecord$Token";
+    lines[15] = "03-17 16:13:46.764  2227  2794 E KeyguardUpdateMonitor: isSimPinSecure mSimDatas is null or empty";
+    lines[25] = "03-17 16:15:19.993  1702  2644 W ActivityManager: Scheduling restart of crashed service com.tencent.mobileqq/cooperation.qzone.QzoneWebPluginProxyService in 1000ms";
+    let input = lines.join("\n");
+
+    let log = normalize_log_with(&input, &LogOptions::default());
+    assert_eq!(log.failure_lines, vec![4, 16, 26]);
+    for tag in [
+        "PhoneStatusBar",
+        "ActivityManager",
+        "KeyguardUpdateMonitor",
+        "2227",
+    ] {
+        assert!(!log.text.contains(tag), "{tag} in {:?}", log.text);
+    }
+
+    let focused_log = normalize_log_with(&input, &focus());
+    let expected: Vec<usize> = (1..=7).chain(13..=19).chain(23..=29).collect();
+    assert_eq!(focused_log.source_lines, expected);
+
+    for options in [LogOptions::default(), focus()] {
+        let r = run(&input, options);
+        let found = terms(&r);
+        for tag in ["PhoneStatusBar", "ActivityManager", "KeyguardUpdateMonitor"] {
+            assert!(!found.contains(&tag), "{tag} in {found:?}");
+        }
+        let cce = rank_of(&r, "ClassCastException");
+        assert_eq!(cce, 0, "{found:?}");
+        assert!(cce < rank_of(&r, "oldVal") && cce < rank_of(&r, "newVal"));
+        assert!(found.contains(&"isSimPinSecure"), "E line kept: {found:?}");
+        assert_spans_valid(&input, options, &r);
+    }
+}
+
+#[test]
+fn identifiers_on_most_lines_are_penalized() {
+    let mut lines: Vec<String> = (0..25)
+        .map(|i| format!("worker_pool tick {i} queue_depth_{i}"))
+        .collect();
+    lines[24] = "worker_pool tick done, then cache_miss_total spiked".to_owned();
+    let input = lines.join("\n");
+    let r = run(&input, LogOptions::default());
+    // `worker_pool` is on every line (25 > 80% of 25), so despite its count
+    // it ranks below a single-occurrence identifier.
+    assert!(rank_of(&r, "worker_pool") > rank_of(&r, "cache_miss_total"));
+    assert!(rank_of(&r, "worker_pool") > rank_of(&r, "queue_depth_3"));
+    // Below 20 processed lines the penalty does not apply.
+    let short: String = lines[..10].join("\n");
+    let r = run(&short, LogOptions::default());
+    assert_eq!(rank_of(&r, "worker_pool"), 0);
+}
+
+#[test]
+fn reranking_keeps_scores_bounded_and_top_k_after_sort() {
+    let r = run(CI_LOG, LogOptions::default());
+    assert!(r.terms.iter().all(|t| (0.0..=1.0).contains(&t.score)));
+    assert!(r.terms.windows(2).all(|w| w[0].score >= w[1].score));
+    let top = run(
+        CI_LOG,
+        LogOptions {
+            focus_failures: false,
+            top_k: Some(3),
+        },
+    );
+    assert_eq!(top.terms, r.terms[..3]);
+    assert_eq!(top.metadata_tags, r.metadata_tags[..3]);
+}
+
 // ---- generated input ------------------------------------------------------------
 
 /// Tiny deterministic PRNG (no extra dependencies).
@@ -375,6 +569,11 @@ fn invariants_hold_on_generated_logs() {
         ":",
         "(",
         ")",
+        "Dec 24 06:55:46 LabSZ sshd[24200]:",
+        "03-17 16:13:46.764  2227  2794 E Tag:",
+        " E ",
+        "exception support... done.",
+        "oom",
     ];
     let e = extractor();
     let mut rng = Lcg(0x10_6e_ed);
