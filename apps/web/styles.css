@@ -192,6 +192,8 @@ button:active:not(:disabled), .btn:active:not(:disabled) { transform: scale(.98)
   content: ""; position: absolute; inset: 0;
   background: radial-gradient(ellipse 60% 40% at 50% -10%, rgba(34, 211, 238, .14), transparent);
 }
+.stands-for { margin: 16px 0 0; max-width: 66ch; color: var(--muted); font-size: .95rem; }
+.stands-for strong { color: var(--text); font-weight: 600; }
 .lede { margin: 22px 0 28px; max-width: 66ch; color: var(--text-2); font-size: 1.08rem; }
 
 /* hero quick CLI / GitHub Actions strip */
@@ -624,6 +626,7 @@ kbd {
 .also-item h3 { font-size: .92rem; color: var(--text); margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .also-item p { margin: 0; font-size: .84rem; color: var(--text-2); line-height: 1.55; }
 .also-item code { white-space: normal; overflow-wrap: anywhere; }
+.roadmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px; }
 
 /* ---------- use cases: bento ---------- */
 .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 44px; }

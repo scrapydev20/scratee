@@ -61,7 +61,8 @@
     <p class="eyebrow">Docs · v0.2.0</p>
     <h1 class="gradient-text">SCRATEE reference</h1>
     <p class="section-lede">
-      SCRATEE extracts exact technical identifiers (CVE and standard IDs, error codes, function symbols, identifiers
+      SCRATEE (Scrappy Composable Rust Automatic Term Extraction Engine) extracts exact technical identifiers
+      (CVE and standard IDs, error codes, function symbols, identifiers
       and acronyms) from logs, Markdown, plain text and PDFs. One pure Rust core, <code>scratee-core</code>, sits behind
       every surface on this page, so the CLI, MCP server, HTTP API and WebAssembly module return the same JSON for the
       same input. Nothing runs remotely and nothing is uploaded.
@@ -391,6 +392,10 @@ let log = scratee_log::extract_log_file(&amp;logs, std::path::Path::new("build.l
         <li><strong>No OCR or DOCX.</strong> PDFs need a text layer. PDFs that draw text one glyph at a time (some Chromium and Skia exports) come out letter-spaced and yield few terms.</li>
         <li>Ranking is per document, so frequently repeated names rank highly, and <code>String::new</code> and <code>String::new()</code> are separate terms.</li>
       </ul>
+      <p>
+        Sharper acronyms, more standard and advisory ID formats, a terminal UI and a Marketplace release of the
+        VS Code extension are planned: see the <a href="./index.html#roadmap">roadmap</a>.
+      </p>
       <p>
         Found a gap? <a href="https://github.com/scrapydev20/scratee/issues/new/choose" rel="noopener">Open an issue</a>, or
         report a vulnerability privately via

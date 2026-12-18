@@ -36,6 +36,7 @@
       <a href="#quick-start">Quick Start</a>
       <a href="#architecture">Architecture</a>
       <a href="#use-cases">Use Cases</a>
+      <a href="#roadmap">Roadmap</a>
       <a href="./docs.html">Docs</a>
       <a class="btn btn-sm nav-gh" href="https://github.com/scrapydev20/scratee" rel="noopener">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
@@ -54,6 +55,10 @@
     <div class="container hero-inner">
       <p class="eyebrow reveal">Open source · MIT OR Apache-2.0 · CLI · WebAssembly · HTTP · MCP</p>
       <h1 id="hero-title" class="gradient-text reveal">Deterministic technical term extraction in&nbsp;Rust.</h1>
+      <p class="stands-for reveal">
+        SCRATEE stands for <strong>S</strong>crappy <strong>C</strong>omposable <strong>R</strong>ust
+        <strong>A</strong>utomatic <strong>T</strong>erm <strong>E</strong>xtraction <strong>E</strong>ngine.
+      </p>
       <p class="lede reveal">
         Pull exact CVE and standard IDs, error codes, symbols and identifiers out of build logs, Markdown specs and PDFs,
         each typed, ranked and tied to UTF-8 byte spans. Zero AI, zero uploads, the same JSON every run.
@@ -600,6 +605,43 @@ const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary:
               <code>scratee-mcp</code> for Claude Code and Cursor with zero token waste.
             </p>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Roadmap (planned, not shipped) ============ -->
+  <section id="roadmap" class="section" aria-labelledby="roadmap-title">
+    <div class="container">
+      <p class="eyebrow reveal">Roadmap</p>
+      <h2 id="roadmap-title" class="gradient-text reveal">Planned for future releases.</h2>
+      <p class="section-lede reveal">
+        Everything above this section works in v0.2.0. These items are planned and not yet shipped, and none has a date.
+        Ideas and pull requests are welcome on
+        <a href="https://github.com/scrapydev20/scratee/issues" rel="noopener">GitHub</a>.
+      </p>
+
+      <div class="roadmap-grid" data-reveal-group>
+        <div class="also-item reveal">
+          <h3>Sharper acronyms <span class="status-tag tag-soon mono">planned</span></h3>
+          <p>Fewer false positives from ordinary uppercase words, such as SQL keywords, which are classified as
+            <span class="kind kind-acronym">acronym</span> today.</p>
+        </div>
+        <div class="also-item reveal">
+          <h3>More standards and advisory IDs <span class="status-tag tag-soon mono">planned</span></h3>
+          <p><code>PEP-N</code> and <code>BIP-N</code> as <span class="kind kind-standard_id">standard_id</span>, and
+            <code>RUSTSEC-*</code>, <code>PYSEC-*</code> and <code>GO-*</code> as <span class="kind kind-cve_id">cve_id</span>.
+            Today: EIP, ERC and RFC; CVE, CWE and GHSA.</p>
+        </div>
+        <div class="also-item reveal">
+          <h3>Terminal UI <span class="status-tag tag-soon mono">planned</span></h3>
+          <p>An interactive terminal interface for exploring extracted terms, alongside the CLI's current table,
+            JSON and JSONL output.</p>
+        </div>
+        <div class="also-item reveal">
+          <h3>VS Code extension <span class="status-tag tag-soon mono">planned</span></h3>
+          <p>A Marketplace release of the extension. Today it builds only from source, in
+            <code>apps/vscode-ext</code> in the repository.</p>
         </div>
       </div>
     </div>
