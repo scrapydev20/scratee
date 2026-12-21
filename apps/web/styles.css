@@ -489,7 +489,7 @@ kbd {
 /* ---------- architecture ---------- */
 .arch-scroll { overflow-x: auto; margin: 0 -20px; padding: 8px 20px 16px; }
 .arch-scroll:focus-visible { outline-offset: -2px; }
-.arch { position: relative; width: 100%; min-width: 880px; aspect-ratio: 1000 / 520; }
+.arch { position: relative; width: 100%; min-width: 880px; aspect-ratio: 1000 / 580; }
 .arch-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .paths-base path { fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 1.5; }
 .flow { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 7 93; stroke-dashoffset: 100; opacity: 0; }
@@ -502,8 +502,9 @@ kbd {
   .flow.d3 { animation-delay: -1.2s; }
   .flow.d4 { animation-delay: -.3s; }
   .flow.d5 { animation-delay: -1s; }
-  .flow.d6 { animation-delay: -1.7s; }
-  .flow.d7 { animation-delay: -2.4s; }
+  .flow.d6 { animation-delay: -1.5s; }
+  .flow.d7 { animation-delay: -2.1s; }
+  .flow.d8 { animation-delay: -2.7s; }
 }
 @keyframes flow { to { stroke-dashoffset: 0; } }
 
@@ -515,14 +516,15 @@ kbd {
   border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--hl);
 }
 .node { position: absolute; width: 20%; transform: translate(-50%, -50%); }
-.n-md   { left: 12%; top: calc(110 / 520 * 100%); }
+.n-md   { left: 12%; top: calc(120 / 580 * 100%); }
 .n-pdf  { left: 12%; top: 50%; }
-.n-log  { left: 12%; top: calc(410 / 520 * 100%); }
+.n-log  { left: 12%; top: calc(460 / 580 * 100%); }
 .n-core { left: 50%; top: 50%; width: 22%; padding: 16px 16px; border-color: rgba(34, 211, 238, .35); box-shadow: var(--hl), 0 0 60px -10px rgba(34, 211, 238, .25); }
-.n-wasm { left: 88%; top: calc(80 / 520 * 100%); }
-.n-cli  { left: 88%; top: calc(200 / 520 * 100%); }
-.n-api  { left: 88%; top: calc(320 / 520 * 100%); }
-.n-mcp  { left: 88%; top: calc(440 / 520 * 100%); }
+.n-cli  { left: 88%; top: calc(66 / 580 * 100%); }
+.n-tui  { left: 88%; top: calc(178 / 580 * 100%); }
+.n-wasm { left: 88%; top: 50%; }
+.n-mcp  { left: 88%; top: calc(402 / 580 * 100%); }
+.n-api  { left: 88%; top: calc(514 / 580 * 100%); }
 .node-input { border-style: dashed; border-color: rgba(255, 255, 255, .14); }
 .crate-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .crate { font-weight: 600; font-size: .9rem; color: var(--text); }

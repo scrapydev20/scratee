@@ -1,5 +1,5 @@
 name: Bug report
-description: A wrong, missing or misclassified term, a crash, or a surface (CLI, API, MCP, WASM) that misbehaves.
+description: A wrong, missing or misclassified term, a crash, or a surface (CLI, TUI, API, MCP, WASM) that misbehaves.
 labels: ["bug"]
 body:
   - type: markdown
@@ -14,6 +14,7 @@ body:
       label: Where did it happen?
       options:
         - scratee CLI
+        - scratee-tui (Terminal UI)
         - scratee-mcp (MCP server)
         - scratee-api (HTTP)
         - Web playground / scratee-wasm

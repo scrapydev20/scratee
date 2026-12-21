@@ -14,9 +14,9 @@ on the result, normally one built from the embedded `logs` profile. All
 log-specific code lives here, so `scratee-core` stays format-agnostic
 (ADR-008).
 
-Users: `scratee-cli` (`.log` files), `scratee-api` (`POST /v1/extract/log`),
-`scratee-wasm` (`extract_log`, `normalize_log`) and `scratee-mcp`
-(`extract_file` on `.log`).
+Users: `scratee-cli` (`.log` files), `scratee-tui` (`.log` files and
+`--baseline`), `scratee-api` (`POST /v1/extract/log`), `scratee-wasm`
+(`extract_log`, `normalize_log`) and `scratee-mcp` (`extract_file` on `.log`).
 
 Dependencies: `scratee-core`, `serde`, `serde_json`, `thiserror`.
 

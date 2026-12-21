@@ -12,10 +12,10 @@ acronyms. Every term comes back typed, scored and ranked, with UTF-8 byte
 spans that slice straight back into the text. The same input always produces
 the same bytes of output.
 
-One pure Rust core runs everywhere, locally: a CLI, WebAssembly in the
-browser, a stateless HTTP API, and an MCP server for AI coding agents. It
-reads Markdown, plain text, PDFs with a text layer, and CI/CD or platform
-logs. Nothing is sent anywhere.
+One pure Rust core runs everywhere, locally: a CLI, an interactive TUI,
+WebAssembly in the browser, a stateless HTTP API, and an MCP server for AI
+coding agents. It reads Markdown, plain text, PDFs with a text layer, and
+CI/CD or platform logs. Nothing is sent anywhere.
 
 [Try it in the browser](https://scratee.scrapydev20.com) (runs in WebAssembly,
 0 bytes uploaded) · [Docs](https://scratee.scrapydev20.com/docs.html) ·
@@ -271,8 +271,9 @@ Knowing the boundaries tells you where it fits:
 - **Not an LLM.** No inference, embeddings, generated summaries or
   definitions. It finds the terms; deciding what they mean is up to you or
   your agent.
-- **No network calls.** The core, the adapters, the CLI, the WASM module and
-  the MCP server never open a connection. The HTTP API only answers requests.
+- **No network calls.** The core, the adapters, the CLI, the TUI, the WASM
+  module and the MCP server never open a connection. The HTTP API only answers
+  requests.
 - **Not an AST parser.** It reads text, not syntax trees. Every `::` path is a
   `function_symbol`, including enum variants and types, and code pulled in by
   mdBook `{{#include}}` is never read.

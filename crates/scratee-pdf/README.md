@@ -11,8 +11,9 @@ using a pure-Rust PDF parser.
 document-wide summary. All PDF code lives here, so `scratee-core` stays free
 of it.
 
-Users: `scratee-cli` (`.pdf` files), `scratee-api` (`POST /v1/extract/pdf`),
-`scratee-wasm` (`extract_pdf`) and `scratee-mcp` (`extract_file` on `.pdf`).
+Users: `scratee-cli` (`.pdf` files), `scratee-tui` (`.pdf` files), `scratee-api`
+(`POST /v1/extract/pdf`), `scratee-wasm` (`extract_pdf`) and `scratee-mcp`
+(`extract_file` on `.pdf`).
 
 Dependencies: `scratee-core`, `lopdf` (default features off), `flate2`,
 `serde`, `thiserror`.

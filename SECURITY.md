@@ -22,7 +22,7 @@ SCRATEE is pre-1.0. Security fixes go into the latest `0.x` release only.
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes |
+| 0.2.x | Yes |
 
 ## What counts as a vulnerability
 
@@ -48,8 +48,8 @@ README says so.
 SCRATEE is built so your documents and logs never leave your machine:
 
 - `scratee-core`, `scratee-log`, `scratee-pdf`, the `scratee` CLI,
-  `scratee-wasm` and `scratee-mcp` make no network calls. There is no
-  telemetry, update check or analytics.
+  `scratee-tui`, `scratee-wasm` and `scratee-mcp` make no network calls. There
+  is no telemetry, update check or analytics.
 - `scratee-mcp` talks only over `stdio` to the agent that started it.
 - `scratee-api` only answers the requests it receives. It is stateless and
   never logs request bodies or extracted terms.
