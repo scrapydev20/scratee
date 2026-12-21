@@ -7,8 +7,8 @@
      and Google Fonts. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>SCRATEE Docs: CLI, MCP, HTTP API, WebAssembly and Rust Crates</title>
-<meta name="description" content="Reference for SCRATEE v0.1: install, the scratee CLI and its flags, log and PDF handling, the scratee-mcp tools, the scratee-api routes, the scratee-wasm exports and the Rust crates.">
+<title>SCRATEE Docs: CLI, TUI, MCP, HTTP API, WebAssembly and Rust Crates</title>
+<meta name="description" content="Reference for SCRATEE v0.2: install, the scratee CLI and scratee-tui explorer, log and PDF handling, the scratee-mcp tools, the scratee-api routes, the scratee-wasm exports and the Rust crates.">
 <meta name="theme-color" content="#07080A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307080A'/%3E%3Cpath d='M9 11h14M9 16h9M9 21h12' stroke='%2322D3EE' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,6 +45,7 @@
     <ol>
       <li><a href="#install">Install</a></li>
       <li><a href="#cli">CLI</a></li>
+      <li><a href="#tui">TUI</a></li>
       <li><a href="#output">Output</a></li>
       <li><a href="#logs">Logs</a></li>
       <li><a href="#pdf">PDFs</a></li>
@@ -64,15 +65,16 @@
       SCRATEE (Scrappy Composable Rust Automatic Term Extraction Engine) extracts exact technical identifiers
       (CVE and standard IDs, error codes, function symbols, identifiers
       and acronyms) from logs, Markdown, plain text and PDFs. One pure Rust core, <code>scratee-core</code>, sits behind
-      every surface on this page, so the CLI, MCP server, HTTP API and WebAssembly module return the same JSON for the
+      every surface on this page, so the CLI, TUI, MCP server, HTTP API and WebAssembly module return the same JSON for the
       same input. Nothing runs remotely and nothing is uploaded.
     </p>
 
     <!-- ===================== Install ===================== -->
     <section id="install" aria-labelledby="h-install">
       <h2 id="h-install">Install</h2>
-<pre class="code mono"><code><span class="c"># Cargo (Rust 1.100+): the CLI and the MCP server</span>
+<pre class="code mono"><code><span class="c"># Cargo (Rust 1.100+): the CLI, the interactive TUI and the MCP server</span>
 cargo install scratee
+cargo install scratee-tui
 cargo install scratee-mcp
 
 <span class="c"># macOS / Linux: prebuilt scratee + scratee-mcp into ~/.local/bin</span>
@@ -140,7 +142,7 @@ scratee extract whitepaper.pdf --top-k 25 --pretty
 
 <span class="c"># A docs tree for a RAG ingestion job</span>
 scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
-      <p>On a terminal the default output is a compact table, with no borders or full-screen UI:</p>
+      <p>On a terminal the default output is a compact table, with no borders or full-screen UI (for an interactive view with highlighted source context, see <a href="#tui"><code>scratee-tui</code></a>):</p>
 <pre class="code mono"><code>scratee 0.2.0 · Android_2k.log · logs · 89 of 2000 lines · 5 terms
 
 #  term                     kind        score  count
@@ -156,6 +158,58 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
         (also when a downstream pipe such as <code>head</code> closes early), <code>1</code> on a runtime error with an
         <code>error:</code> line on stderr and nothing on stdout, and <code>2</code> on a usage error.
       </p>
+    </section>
+
+    <!-- ===================== TUI ===================== -->
+    <section id="tui" aria-labelledby="h-tui">
+      <h2 id="h-tui">TUI: <code>scratee-tui</code></h2>
+      <p>
+        An interactive terminal explorer that puts ranked terms on the left and highlighted source context on the right.
+        It calls the same <code>scratee-core</code>, <code>scratee-log</code> and <code>scratee-pdf</code> libraries as the CLI,
+        keeps the normalized source text so every highlight matches its exact UTF-8 byte span, and makes no network calls.
+      </p>
+<pre class="code mono"><code>scratee-tui &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--focus-failures]
+            [--baseline &lt;FILE&gt;] [--max-mb &lt;N&gt;] [--color &lt;auto|always|never&gt;]</code></pre>
+      <div class="table-scroll">
+        <table class="docs-table">
+          <thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>&lt;PATH&gt;</code></td><td>A single file to inspect (<code>.md</code>, <code>.mdx</code>, <code>.markdown</code>, <code>.log</code>, <code>.pdf</code>, or plain text).</td></tr>
+            <tr><td><code>--profile &lt;NAME|FILE&gt;</code></td><td><code>default-tech</code> or <code>logs</code>, or a path to a TOML profile. Default: <code>logs</code> for <code>.log</code>, <code>default-tech</code> otherwise.</td></tr>
+            <tr><td><code>--top-k &lt;N&gt;</code></td><td>Keep at most <code>N</code> terms.</td></tr>
+            <tr><td><code>--focus-failures</code></td><td>Start with failure-window filtering on (<code>.log</code> only). Toggle live with <code>f</code>.</td></tr>
+            <tr><td><code>--baseline &lt;FILE&gt;</code></td><td>Compare against a passing run: terms the baseline never mentions are marked <code>new</code>; press <code>b</code> to show only new terms.</td></tr>
+            <tr><td><code>--max-mb &lt;N&gt;</code></td><td>Refuse files larger than <code>N</code> MiB before reading. Default <code>64</code>; <code>0</code> removes the limit.</td></tr>
+            <tr><td><code>--color &lt;auto|always|never&gt;</code></td><td>Follows the CLI rules (<code>NO_COLOR</code> and <code>CLICOLOR_FORCE</code>). With color off, bold, dim, reverse video and underline carry the hierarchy.</td></tr>
+          </tbody>
+        </table>
+      </div>
+<pre class="code mono"><code><span class="c"># Inspect a failed CI build interactively</span>
+scratee-tui build.log --focus-failures
+
+<span class="c"># Highlight only terms that were absent from a passing run</span>
+scratee-tui failing.log --baseline passing.log
+
+<span class="c"># Browse a Markdown spec or PDF whitepaper</span>
+scratee-tui whitepaper.pdf --top-k 50</code></pre>
+      <div class="table-scroll">
+        <table class="docs-table">
+          <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr><td><code>j</code> / <code>k</code>, <code>↑</code> / <code>↓</code>, <code>g</code> / <code>G</code></td><td>Move term selection (<code>PageDown</code> / <code>PageUp</code> jump 10 rows; <code>Home</code> / <code>End</code> jump to ends).</td></tr>
+            <tr><td><code>n</code> / <code>N</code>, <code>→</code> / <code>←</code></td><td>Cycle to the next or previous occurrence of the selected term in the source pane.</td></tr>
+            <tr><td><code>/</code></td><td>Filter terms by case-insensitive substring as you type (<code>Enter</code> keeps, <code>Esc</code> clears).</td></tr>
+            <tr><td><code>1</code> – <code>6</code></td><td>Hide or show a term kind (<code>1</code> <code>cve_id</code>, <code>2</code> <code>standard_id</code>, <code>3</code> <code>error_code</code>, <code>4</code> <code>function_symbol</code>, <code>5</code> <code>identifier</code>, <code>6</code> <code>acronym</code>).</td></tr>
+            <tr><td><code>b</code></td><td>Show only terms new since <code>--baseline</code>, or show all terms again.</td></tr>
+            <tr><td><code>s</code></td><td>Cycle sort order: score (rank), count, first appearance.</td></tr>
+            <tr><td><code>J</code> / <code>K</code>, <code>Ctrl-d</code> / <code>Ctrl-u</code></td><td>Scroll the source pane by line or half-page.</td></tr>
+            <tr><td><code>Enter</code></td><td>Toggle full-screen source view (<code>Enter</code> or <code>Esc</code> returns).</td></tr>
+            <tr><td><code>f</code></td><td>Toggle <code>--focus-failures</code> and re-extract (<code>.log</code> files only).</td></tr>
+            <tr><td><code>e</code></td><td>Export the currently listed terms (with active filter, kind toggles and baseline metadata, uncapped spans) as UTF-8 JSON to <code>&lt;input_stem&gt;.scratee.json</code>.</td></tr>
+            <tr><td><code>?</code>, <code>q</code>, <code>Esc</code></td><td><code>?</code> shows all keys; <code>Esc</code> backs out one step at a time; <code>q</code> or <code>Ctrl-C</code> quits and restores the terminal.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- ===================== Output ===================== -->
@@ -360,6 +414,7 @@ version();                                 <span class="c">// "0.2.0"</span></co
             <tr><td><code>scratee-log</code></td><td><code>cargo add scratee-log</code></td><td>Log normalization and the <code>logs</code> profile.</td></tr>
             <tr><td><code>scratee-pdf</code></td><td><code>cargo add scratee-pdf</code></td><td>Page-scoped PDF extraction with a pure-Rust parser.</td></tr>
             <tr><td><code>scratee</code></td><td><code>cargo install scratee</code></td><td>The CLI (source in <code>crates/scratee-cli</code>).</td></tr>
+            <tr><td><code>scratee-tui</code></td><td><code>cargo install scratee-tui</code></td><td>Interactive terminal explorer with highlighted source context and <code>--baseline</code> comparison.</td></tr>
             <tr><td><code>scratee-mcp</code></td><td><code>cargo install scratee-mcp</code></td><td>The <code>stdio</code> MCP server.</td></tr>
             <tr><td><code>scratee-api</code></td><td><code>Dockerfile</code></td><td>The HTTP API. Not on crates.io.</td></tr>
             <tr><td><code>scratee-wasm</code></td><td><code>wasm-pack</code></td><td>Browser bindings. Not on crates.io.</td></tr>
@@ -386,14 +441,14 @@ let log = scratee_log::extract_log_file(&amp;logs, std::path::Path::new("build.l
       <h2 id="h-limits">Limits &amp; boundaries</h2>
       <ul>
         <li><strong>Not an LLM:</strong> no inference, embeddings or generated text.</li>
-        <li><strong>No network calls</strong> from the core, adapters, CLI, WASM module or MCP server. The HTTP API only answers requests.</li>
+        <li><strong>No network calls</strong> from the core, adapters, CLI, TUI, WASM module or MCP server. The HTTP API only answers requests.</li>
         <li><strong>Not an AST parser:</strong> every <code>::</code> path is a <code>function_symbol</code>, including enum variants and types.</li>
         <li><strong>Not a dependency scanner:</strong> it extracts CVE IDs from text, but does not read lockfiles or decide whether you are affected.</li>
         <li><strong>No OCR or DOCX.</strong> PDFs need a text layer. PDFs that draw text one glyph at a time (some Chromium and Skia exports) come out letter-spaced and yield few terms.</li>
         <li>Ranking is per document, so frequently repeated names rank highly, and <code>String::new</code> and <code>String::new()</code> are separate terms.</li>
       </ul>
       <p>
-        Sharper acronyms, more standard and advisory ID formats, a terminal UI and a Marketplace release of the
+        Sharper acronyms, more standard and advisory ID formats, and a Marketplace release of the
         VS Code extension are planned: see the <a href="./index.html#roadmap">roadmap</a>.
       </p>
       <p>

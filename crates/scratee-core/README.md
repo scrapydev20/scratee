@@ -9,8 +9,8 @@ exact UTF-8 byte offsets into the original input.
 spoke around it:
 
 ```
-                 ┌─────────────┐
- scratee-log ───►│             │───► scratee-cli   (local / CI binary)
+                 ┌─────────────┐───► scratee-cli   (local / CI binary)
+ scratee-log ───►│             │───► scratee-tui   (interactive explorer)
  scratee-pdf ───►│ scratee-core│───► scratee-api   (stateless HTTP)
  Markdown/text ─►│             │───► scratee-wasm  (browser)
                  └─────────────┘───► scratee-mcp   (stdio MCP server)
@@ -19,9 +19,9 @@ spoke around it:
 - **Adapters** (`scratee-log`, `scratee-pdf`) turn logs and PDFs into text
   and call this crate. They contain all format-specific code, so this crate
   has none.
-- **Surfaces** (`scratee-cli`, `scratee-api`, `scratee-wasm`, `scratee-mcp`)
-  wrap the same `Extractor`, so every surface returns the same JSON for the same
-  input.
+- **Surfaces** (`scratee-cli`, `scratee-tui`, `scratee-api`, `scratee-wasm`,
+  `scratee-mcp`) wrap the same `Extractor`, so every surface returns the same
+  JSON for the same input.
 
 The crate depends only on `regex`, `serde`, `thiserror` and `toml`. It has no
 I/O, network, async runtime or logging.

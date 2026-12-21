@@ -119,7 +119,7 @@ request could add one without CI noticing.
    expect_used = "deny"
    ```
 
-2. Add `[lints]` with `workspace = true` to each of the seven crates in
+2. Add `[lints]` with `workspace = true` to each of the eight crates in
    `crates/`.
 3. Run `cargo clippy --workspace --all-targets -- -D warnings`. It should pass
    with no code changes. If you want tests to be allowed to unwrap in the
