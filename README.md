@@ -116,7 +116,7 @@ In CI, run it only when a job fails:
 
 | Method | Command |
 |---|---|
-| Cargo (Rust 1.100+) | `cargo install scratee` (CLI) and `cargo install scratee-mcp` (MCP server) |
+| Cargo (Rust 1.100+) | `cargo install scratee` (CLI), `cargo install scratee-tui` (TUI), `cargo install scratee-mcp` (MCP server) |
 | macOS / Linux, prebuilt | `curl -fsSL https://scratee.scrapydev20.com/install.sh \| sh` |
 | Windows (PowerShell), prebuilt | `irm https://scratee.scrapydev20.com/install.ps1 \| iex` |
 | Manual download | Archives on [GitHub Releases](https://github.com/scrapydev20/scratee/releases) |
@@ -212,6 +212,7 @@ the same JSON for the same input.
 | [`scratee-log`](crates/scratee-log) | `cargo add scratee-log` | Log adapter: strips ANSI codes, timestamps, syslog and Android logcat framing, UUIDs, URLs and hex IDs, unwraps NDJSON (Splunk, Vercel, Cloudflare, Datadog, Docker), keeps failure windows, ranks root causes above repeated context, and runs the `logs` profile. Compiles to `wasm32`. |
 | [`scratee-pdf`](crates/scratee-pdf) | `cargo add scratee-pdf` | PDF adapter: reads page text with the pure-Rust `lopdf` parser, normalizes it (including LaTeX small caps), and extracts terms per page plus a document summary. Flags scanned PDFs instead of guessing. |
 | [`scratee`](crates/scratee-cli) (in `crates/scratee-cli`) | `cargo install scratee` | The `scratee` CLI for terminals and CI: files or folders in; a compact table on a terminal, JSON or JSONL when piped or written with `-o`. |
+| [`scratee-tui`](crates/scratee-tui) | `cargo install scratee-tui` | Interactive terminal explorer: ranked terms beside their highlighted source context, filtering, focus-failures toggling for logs, comparison against a passing run (`--baseline`), and JSON export. |
 | [`scratee-mcp`](crates/scratee-mcp) | `cargo install scratee-mcp` | Local MCP server over `stdio` with `extract_text`, `extract_file` and `engine_info` tools, for Claude Code, Cursor and other agents. |
 | [`scratee-api`](crates/scratee-api) | [`Dockerfile`](Dockerfile) (not on crates.io) | Thin, stateless Axum HTTP API: `GET /health`, `POST /v1/extract`, `/v1/extract/log`, `/v1/extract/pdf`. Never logs request bodies or terms. |
 | [`scratee-wasm`](crates/scratee-wasm) | Built with `wasm-pack` (not on crates.io) | WebAssembly bindings that power the [live playground](https://scratee.scrapydev20.com) ([`apps/web`](apps/web)) and the VS Code extension ([`apps/vscode-ext`](apps/vscode-ext)). |

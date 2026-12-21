@@ -39,7 +39,7 @@ jobs:
         # published crate carries its own copy of the license texts.
         shell: bash
         run: |
-          for crate in scratee-core scratee-log scratee-pdf scratee-cli scratee-mcp; do
+          for crate in scratee-core scratee-log scratee-pdf scratee-cli scratee-mcp scratee-tui; do
             cmp LICENSE-MIT "crates/$crate/LICENSE-MIT"
             cmp LICENSE-APACHE "crates/$crate/LICENSE-APACHE"
           done

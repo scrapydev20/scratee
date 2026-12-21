@@ -1,0 +1,12 @@
+Started by GitHub push by octocat
+[Pipeline] Start of Pipeline
+[Pipeline] sh
+2026-12-12T09:10:01.123Z + npm ci
+2026-12-12T09:10:04.551Z added 1287 packages in 3s
+2026-12-12T09:10:05.002Z info - Linting and checking validity of types...
+2026-12-12T09:10:09.874Z Compiled successfully.
+2026-12-12T09:10:12.010Z warn retrying upstream after ETIMEDOUT (attempt 1 of 3)
+2026-12-12T09:10:13.200Z getPaymentIntent smoke test passed
+See https://vercel.com/acme/checkout/deployments/dpl_7aB2 for details. Advisory CVE-2026-18421 (CWE-79) applies.
+[Pipeline] }
+Finished: SUCCESS
