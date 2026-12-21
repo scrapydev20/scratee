@@ -49,7 +49,8 @@ cargo test --workspace
 - **`scratee-core` stays pure.** No async, network, file I/O, logging
   (`println!`, `eprintln!`, `log`, `tracing`) or new heavy dependencies.
   Format-specific code belongs in `scratee-log` or `scratee-pdf`; HTTP and
-  async code only in `scratee-api` and `scratee-mcp`.
+  async code only in `scratee-api` and `scratee-mcp`; terminal UI code
+  (`ratatui`, `crossterm`) only in `scratee-tui`.
 - **Two profiles.** Only `default-tech` and `logs` ship
   ([ADR-008](design-decisions.md)). Tune them in
   `crates/scratee-core/profiles/` rather than adding a third.

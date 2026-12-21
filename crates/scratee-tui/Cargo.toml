@@ -1,0 +1,31 @@
+[package]
+name = "scratee-tui"
+description = "Interactive terminal explorer for scratee: ranked terms beside their highlighted source context, for Markdown, PDF and log files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["tui", "terminal", "log-analysis", "term-extraction", "ratatui"]
+categories = ["command-line-utilities", "text-processing", "development-tools::debugging"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[[bin]]
+name = "scratee-tui"
+path = "src/main.rs"
+
+[dependencies]
+scratee-core.workspace = true
+scratee-log.workspace = true
+scratee-pdf.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }
