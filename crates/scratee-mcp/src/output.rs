@@ -109,9 +109,8 @@ impl<'a> CoreView<'a> {
     /// deduplicated `remediations` map keyed by canonical term.
     #[must_use]
     pub fn with_fixes(r: &'a ExtractionResult, cap: Option<usize>, include_fixes: bool) -> Self {
-        let remediations = include_fixes.then(|| {
-            collect_remediations(r.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-        });
+        let remediations = include_fixes
+            .then(|| collect_remediations(r.terms.iter().map(|t| (t.term.as_str(), t.kind))));
         Self {
             engine_version: &r.engine_version,
             profile: &r.profile,
@@ -152,14 +151,9 @@ impl<'a> LogView<'a> {
     /// Caps spans/lines at `cap` and, when `include_fixes` is `true`, attaches
     /// a deduplicated `remediations` map keyed by canonical term.
     #[must_use]
-    pub fn with_fixes(
-        r: &'a LogExtractionResult,
-        cap: Option<usize>,
-        include_fixes: bool,
-    ) -> Self {
-        let remediations = include_fixes.then(|| {
-            collect_remediations(r.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-        });
+    pub fn with_fixes(r: &'a LogExtractionResult, cap: Option<usize>, include_fixes: bool) -> Self {
+        let remediations = include_fixes
+            .then(|| collect_remediations(r.terms.iter().map(|t| (t.term.as_str(), t.kind))));
         Self {
             engine_version: &r.engine_version,
             profile: &r.profile,

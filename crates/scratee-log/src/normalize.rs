@@ -296,11 +296,7 @@ pub fn detect_log_format(input: &str) -> LogFormat {
 pub fn strip_ansi_with_map(raw: &str) -> (String, Vec<usize>, bool) {
     let mut ansi = false;
     let mapped = clean_mapped(raw, 0, &mut ansi, false);
-    let offsets = mapped
-        .offsets
-        .into_iter()
-        .map(|o| o.unwrap_or(0))
-        .collect();
+    let offsets = mapped.offsets.into_iter().map(|o| o.unwrap_or(0)).collect();
     (mapped.text, offsets, ansi)
 }
 
@@ -512,7 +508,11 @@ fn prepare_line(raw: &str, raw_start: usize, ansi_stripped: &mut bool) -> Prepar
             Some(payload) => {
                 let c = clean_mapped(&payload, 0, ansi_stripped, true);
                 let unmapped = MappedText::unmapped(c.text);
-                (vec![finish_mapped(unmapped)], false, Some(LogFormat::Logfmt))
+                (
+                    vec![finish_mapped(unmapped)],
+                    false,
+                    Some(LogFormat::Logfmt),
+                )
             }
             None => {
                 let c = clean_mapped_existing(&body, ansi_stripped, true);
@@ -722,7 +722,11 @@ fn fold_multiline_entries(lines: &[PreparedLine]) -> Vec<(usize, usize)> {
             {
                 groups.push((start, line_no - 1));
             }
-            group_start = Some(if parent_is_error { line_no - 1 } else { line_no });
+            group_start = Some(if parent_is_error {
+                line_no - 1
+            } else {
+                line_no
+            });
             state = TraceKind::PythonTraceback;
             continue;
         }
@@ -740,9 +744,8 @@ fn fold_multiline_entries(lines: &[PreparedLine]) -> Vec<(usize, usize)> {
         }
 
         if is_go_goroutine_header(trimmed) {
-            let attach_parent = idx > 0
-                && !lines[idx - 1].cleaned.trim().is_empty()
-                && lines[idx - 1].is_failure;
+            let attach_parent =
+                idx > 0 && !lines[idx - 1].cleaned.trim().is_empty() && lines[idx - 1].is_failure;
             if let Some(start) = group_start.take()
                 && line_no - 1 > start
             {
@@ -1164,7 +1167,10 @@ fn rfc5424_syslog_frame(b: &[u8]) -> Option<Frame> {
     if pri_len > 3 || b.get(1 + pri_len) != Some(&b'>') {
         return None;
     }
-    let pri: u16 = std::str::from_utf8(b.get(1..1 + pri_len)?).ok()?.parse().ok()?;
+    let pri: u16 = std::str::from_utf8(b.get(1..1 + pri_len)?)
+        .ok()?
+        .parse()
+        .ok()?;
     if pri > 191 {
         return None;
     }
@@ -1260,7 +1266,15 @@ fn journald_iso_frame(b: &[u8]) -> Option<Frame> {
     // a log level rather than a hostname.
     if matches!(
         host_bytes,
-        b"ERROR" | b"WARN" | b"WARNING" | b"INFO" | b"DEBUG" | b"TRACE" | b"FATAL" | b"stderr" | b"stdout"
+        b"ERROR"
+            | b"WARN"
+            | b"WARNING"
+            | b"INFO"
+            | b"DEBUG"
+            | b"TRACE"
+            | b"FATAL"
+            | b"stderr"
+            | b"stdout"
     ) {
         return None;
     }
@@ -1357,9 +1371,7 @@ fn github_actions_frame(line: &str) -> Option<Frame> {
     }
     let rest = line.get(i..)?;
     if let Some(after_cmd) = rest.strip_prefix("::") {
-        let cmd_end = after_cmd
-            .find([' ', ':'])
-            .unwrap_or(after_cmd.len());
+        let cmd_end = after_cmd.find([' ', ':']).unwrap_or(after_cmd.len());
         let cmd = after_cmd.get(..cmd_end)?;
         let severity = match cmd {
             "error" => Some(b'E'),
@@ -1430,12 +1442,7 @@ fn unwrap_json(line: &str) -> Option<String> {
 /// Collects payload values of `map` in [`JSON_PAYLOAD_KEYS`] order (then
 /// [`NESTED_PAYLOAD_KEYS`] when `nested`), ties broken by the exact key, so
 /// the result never depends on the map's iteration order.
-fn collect_object(
-    map: &Map<String, Value>,
-    depth: usize,
-    nested: bool,
-    out: &mut Vec<String>,
-) {
+fn collect_object(map: &Map<String, Value>, depth: usize, nested: bool, out: &mut Vec<String>) {
     let mut matched: Vec<(usize, &str, &Value)> = map
         .iter()
         .filter_map(|(key, value)| {
@@ -2114,7 +2121,8 @@ mod tests {
 
     #[test]
     fn ansi_offset_map_preserves_exact_utf8_raw_spans() {
-        let raw = "2026-12-24T20:22:09.883Z → \u{1b}[31;1merror[E0382]\u{1b}[0m: `tokio::sync::RwLock`\n";
+        let raw =
+            "2026-12-24T20:22:09.883Z → \u{1b}[31;1merror[E0382]\u{1b}[0m: `tokio::sync::RwLock`\n";
         let (stripped, map, ansi) = strip_ansi_with_map(raw);
         assert!(ansi);
         assert_eq!(stripped.len(), map.len());
@@ -2169,11 +2177,15 @@ mod tests {
     #[test]
     fn format_auto_detection_covers_all_log_families() {
         assert_eq!(
-            detect_log_format(r#"{"timestamp":"2026-12-24T20:14:02Z","level":"ERROR","msg":"ECONNRESET","advisory":"CVE-2024-3094"}"#),
+            detect_log_format(
+                r#"{"timestamp":"2026-12-24T20:14:02Z","level":"ERROR","msg":"ECONNRESET","advisory":"CVE-2024-3094"}"#
+            ),
             LogFormat::Ndjson
         );
         assert_eq!(
-            detect_log_format(r#"ts=2026-12-24T20:14:02Z level=error component=auth err="connection reset" trace_id=abc123"#),
+            detect_log_format(
+                r#"ts=2026-12-24T20:14:02Z level=error component=auth err="connection reset" trace_id=abc123"#
+            ),
             LogFormat::Logfmt
         );
         assert_eq!(
@@ -2185,7 +2197,9 @@ mod tests {
             LogFormat::Syslog
         );
         assert_eq!(
-            detect_log_format(r#"203.0.113.88 - - [24/Dec/2026:20:30:04 +0000] "POST /v1/webhooks HTTP/2.0" 502 552 "-" "Stripe/1.0" 30.001s"#),
+            detect_log_format(
+                r#"203.0.113.88 - - [24/Dec/2026:20:30:04 +0000] "POST /v1/webhooks HTTP/2.0" 502 552 "-" "Stripe/1.0" 30.001s"#
+            ),
             LogFormat::WebProxy
         );
         assert_eq!(
@@ -2193,7 +2207,9 @@ mod tests {
             LogFormat::WebProxy
         );
         assert_eq!(
-            detect_log_format("2026-12-24T20:22:10.004Z ::error title=Security Audit::RUSTSEC-2024-0384"),
+            detect_log_format(
+                "2026-12-24T20:22:10.004Z ::error title=Security Audit::RUSTSEC-2024-0384"
+            ),
             LogFormat::CiCd
         );
         assert_eq!(
@@ -2201,7 +2217,9 @@ mod tests {
             LogFormat::CiCd
         );
         assert_eq!(
-            detect_log_format("2026-12-24T20:18:11.004129Z stderr F Warning  BackOff pod/payment-worker-7f9b8c6d5-x9k2p"),
+            detect_log_format(
+                "2026-12-24T20:18:11.004129Z stderr F Warning  BackOff pod/payment-worker-7f9b8c6d5-x9k2p"
+            ),
             LogFormat::Kubernetes
         );
     }
@@ -2213,11 +2231,26 @@ mod tests {
         let line = r#"ts=2026-12-24T20:14:02Z level=error component=auth trace_id=4bf92f3577b34da6a3ce929d0e0e4736 span_id=00f067aa0ba902b7 host=ip-10-0-4-192 pid=4821 jwt=eyJabc.def.ghi user_email=jane@example.com err="ECONNRESET on connection pool" status=503 advisory=CVE-2024-3094"#;
         let log = normalize_log(line);
         assert_eq!(log.detected_format, LogFormat::Logfmt);
-        assert!(log.text.contains("ECONNRESET on connection pool"), "{}", log.text);
+        assert!(
+            log.text.contains("ECONNRESET on connection pool"),
+            "{}",
+            log.text
+        );
         assert!(log.text.contains("status=503"), "{}", log.text);
         assert!(log.text.contains("CVE-2024-3094"), "{}", log.text);
-        for skipped in ["trace_id", "span_id", "ip-10-0-4-192", "eyJabc", "jane@example.com", "component"] {
-            assert!(!log.text.contains(skipped), "{skipped} leaked into {}", log.text);
+        for skipped in [
+            "trace_id",
+            "span_id",
+            "ip-10-0-4-192",
+            "eyJabc",
+            "jane@example.com",
+            "component",
+        ] {
+            assert!(
+                !log.text.contains(skipped),
+                "{skipped} leaked into {}",
+                log.text
+            );
         }
     }
 
@@ -2314,7 +2347,11 @@ psycopg2.errors.UniqueViolation: duplicate key value violates unique constraint 
 ";
         let log = normalize_log(input);
         assert_eq!(log.entry_groups, vec![(1, 6), (8, 12)]);
-        assert!(log.text.contains("psycopg2.errors.UniqueViolation"), "{}", log.text);
+        assert!(
+            log.text.contains("psycopg2.errors.UniqueViolation"),
+            "{}",
+            log.text
+        );
     }
 
     #[test]
@@ -2338,7 +2375,11 @@ psycopg2.errors.UniqueViolation: duplicate key value violates unique constraint 
         );
         assert_eq!(focused.entry_groups, vec![(11, 20)]);
         // Every frame of the 10-line Go panic is kept even though it exceeds 3 lines.
-        assert!(focused.source_lines.contains(&20), "{:?}", focused.source_lines);
+        assert!(
+            focused.source_lines.contains(&20),
+            "{:?}",
+            focused.source_lines
+        );
     }
 
     // ---- noise -----------------------------------------------------------
@@ -2537,7 +2578,8 @@ psycopg2.errors.UniqueViolation: duplicate key value violates unique constraint 
         assert_eq!(norm(gha), "Crate vulnerable to RUSTSEC-2024-0384");
 
         // Nginx error log framing.
-        let ngx = "2026/12/24 20:30:04 [error] 1042#1042: *98123 upstream timed out (110: ETIMEDOUT)";
+        let ngx =
+            "2026/12/24 20:30:04 [error] 1042#1042: *98123 upstream timed out (110: ETIMEDOUT)";
         assert_eq!(frame(ngx).1, Some('E'));
         assert_eq!(norm(ngx), " upstream timed out (110: ETIMEDOUT)");
 

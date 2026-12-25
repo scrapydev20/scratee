@@ -225,7 +225,11 @@ pub fn lookup_remediation(canonical_term: &str, kind: TermKind) -> Option<Remedi
     // diagnostic OS error phrase.
     if matches!(
         kind,
-        TermKind::StandardId | TermKind::Protocol | TermKind::ConfigKey | TermKind::CliFlag | TermKind::Acronym
+        TermKind::StandardId
+            | TermKind::Protocol
+            | TermKind::ConfigKey
+            | TermKind::CliFlag
+            | TermKind::Acronym
     ) {
         return None;
     }
@@ -389,7 +393,10 @@ mod tests {
 
         for &(term, kind) in cases {
             let hint = lookup_remediation(term, kind);
-            assert!(hint.is_some(), "expected remediation for ({term:?}, {kind:?})");
+            assert!(
+                hint.is_some(),
+                "expected remediation for ({term:?}, {kind:?})"
+            );
             if let Some(h) = hint {
                 assert!(
                     h.cause.split_whitespace().count() <= 15,
@@ -457,7 +464,10 @@ mod tests {
     fn remediation_hint_serializes_cleanly() {
         let hint = lookup_remediation("EPIPE", TermKind::ErrorCode);
         let json = serde_json::to_string(&hint).unwrap_or_default();
-        assert!(!json.contains("verify_cmd"), "None verify_cmd must be skipped: {json}");
+        assert!(
+            !json.contains("verify_cmd"),
+            "None verify_cmd must be skipped: {json}"
+        );
         let hint2 = lookup_remediation("OOMKilled", TermKind::InfraState);
         let json2 = serde_json::to_string(&hint2).unwrap_or_default();
         assert!(json2.contains("verify_cmd"), "{json2}");
