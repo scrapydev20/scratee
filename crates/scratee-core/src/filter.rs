@@ -170,8 +170,7 @@ impl NoiseFilter {
         if config.filter_temporal_and_metrics && is_temporal_or_metric(text) {
             return true;
         }
-        if config.filter_ephemeral_ids
-            && (is_ephemeral_id(text) || is_url_query_token(input, span))
+        if config.filter_ephemeral_ids && (is_ephemeral_id(text) || is_url_query_token(input, span))
         {
             return true;
         }
@@ -431,7 +430,9 @@ fn has_secret_prefix(text: &str) -> bool {
     let b = text.as_bytes();
     b.len() == 20
         && (b.starts_with(b"AKIA") || b.starts_with(b"ASIA"))
-        && b[4..].iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && b[4..]
+            .iter()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
 /// Cloud IP-based hostnames such as `ip-10-0-4-192.ec2.internal` or `ip-10-0-4-192`.
@@ -781,7 +782,10 @@ pub fn strip_k8s_pod_suffix(text: &str) -> Option<&str> {
     };
 
     if workload.len() >= 2
-        && workload.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && workload
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_lowercase)
         && workload
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
@@ -913,7 +917,13 @@ mod tests {
 
     #[test]
     fn high_entropy_filter_rejects_random_tokens_and_keeps_identifiers() {
-        for noise in ["x9k2p", "m4n8q", "7f9b8c6d5", "tok_99a8b7c6d5e4f3", "a8f3k9m2p5q7"] {
+        for noise in [
+            "x9k2p",
+            "m4n8q",
+            "7f9b8c6d5",
+            "tok_99a8b7c6d5e4f3",
+            "a8f3k9m2p5q7",
+        ] {
             assert!(is_high_entropy_string(noise), "{noise:?}");
         }
         for keep in [

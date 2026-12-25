@@ -279,9 +279,8 @@ async fn extract(
             result.terms.truncate(k);
             result.metadata_tags = scratee_core::scorer::metadata_tags(&result.terms);
         }
-        let remediations = include_fixes.then(|| {
-            collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-        });
+        let remediations = include_fixes
+            .then(|| collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind))));
         ExtractResponse {
             result,
             remediations,
@@ -305,9 +304,8 @@ async fn extract_log(
     };
     let result = tokio::task::spawn_blocking(move || {
         let result = scratee_log::extract_log_str(&extractor, &request.text, options)?;
-        let remediations = include_fixes.then(|| {
-            collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-        });
+        let remediations = include_fixes
+            .then(|| collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind))));
         Ok::<_, scratee_log::ScrateeLogError>(ExtractLogResponse {
             result,
             remediations,

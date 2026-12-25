@@ -71,7 +71,9 @@ pub const fn kind_color(kind: TermKind) -> Color {
     match kind {
         TermKind::ErrorCode | TermKind::InfraState => CORAL,
         TermKind::CveId => AMBER,
-        TermKind::StandardId | TermKind::Protocol | TermKind::Identifier | TermKind::CliFlag => CYAN,
+        TermKind::StandardId | TermKind::Protocol | TermKind::Identifier | TermKind::CliFlag => {
+            CYAN
+        }
         TermKind::FunctionSymbol | TermKind::ConfigKey => BLUE,
         TermKind::Acronym | TermKind::TechnicalPhrase => SLATE,
     }

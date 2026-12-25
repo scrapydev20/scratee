@@ -895,9 +895,9 @@ fn extract_file(extractors: &Extractors, file: &SourceFile, options: Options) ->
         };
         let result = scratee_log::extract_log_file(&extractors.logs, &file.fs_path, log_options)
             .with_context(|| format!("cannot extract {}", file.display))?;
-        let remediations = options.include_fixes.then(|| {
-            collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-        });
+        let remediations = options
+            .include_fixes
+            .then(|| collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind))));
         return Ok(Document {
             path: file.display.clone(),
             profile: None,
@@ -942,9 +942,9 @@ fn extract_file(extractors: &Extractors, file: &SourceFile, options: Options) ->
         result.terms.truncate(k);
         result.metadata_tags = scratee_core::scorer::metadata_tags(&result.terms);
     }
-    let remediations = options.include_fixes.then(|| {
-        collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-    });
+    let remediations = options
+        .include_fixes
+        .then(|| collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind))));
     Ok(Document {
         path: file.display.clone(),
         profile: None,

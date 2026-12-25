@@ -114,7 +114,11 @@ impl Extractor {
     /// Tokenizes, classifies, filters with `filter_config`, scores and ranks
     /// the terms in `input`.
     #[must_use]
-    pub fn extract_with_filter(&self, input: &str, filter_config: &FilterConfig) -> ExtractionResult {
+    pub fn extract_with_filter(
+        &self,
+        input: &str,
+        filter_config: &FilterConfig,
+    ) -> ExtractionResult {
         let tokens = tokenize(input);
         let occurrences: Vec<Occurrence<'_>> =
             self.matchers
@@ -307,7 +311,11 @@ mod tests {
             assert!((0.0..=1.0).contains(&t.signal_score), "{t:?}");
             assert!(t.signal_score > 0.0, "{t:?}");
             for s in &t.spans {
-                assert_eq!(s.slice(input), Some(t.term.as_str()), "span drift for {t:?}");
+                assert_eq!(
+                    s.slice(input),
+                    Some(t.term.as_str()),
+                    "span drift for {t:?}"
+                );
             }
         }
     }

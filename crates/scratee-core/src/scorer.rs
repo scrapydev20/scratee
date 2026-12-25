@@ -98,9 +98,7 @@ impl Group<'_> {
 pub fn signal_score(term: &str, kind: TermKind) -> f64 {
     let base: f64 = match kind {
         TermKind::CveId => {
-            if term.starts_with("CVE-")
-                || term.starts_with("RUSTSEC-")
-                || term.starts_with("GHSA-")
+            if term.starts_with("CVE-") || term.starts_with("RUSTSEC-") || term.starts_with("GHSA-")
             {
                 1.00
             } else {

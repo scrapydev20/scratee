@@ -260,8 +260,14 @@ impl Matchers {
             && next.text.len() <= 2
             && next.text.bytes().all(|b| b.is_ascii_digit())
         {
-            return make_occurrence(input, tok.span.start, next.span.end, tok.context, TermKind::StandardId)
-                .map(|o| (o, 2));
+            return make_occurrence(
+                input,
+                tok.span.start,
+                next.span.end,
+                tok.context,
+                TermKind::StandardId,
+            )
+            .map(|o| (o, 2));
         }
 
         // D. `RFC 9110`, `EIP 1559`, `ERC 20` (space-separated standard ID).
@@ -272,8 +278,14 @@ impl Matchers {
             && (1..=5).contains(&next.text.len())
             && next.text.bytes().all(|b| b.is_ascii_digit())
         {
-            return make_occurrence(input, tok.span.start, next.span.end, tok.context, TermKind::StandardId)
-                .map(|o| (o, 2));
+            return make_occurrence(
+                input,
+                tok.span.start,
+                next.span.end,
+                tok.context,
+                TermKind::StandardId,
+            )
+            .map(|o| (o, 2));
         }
 
         // E. `HTTP/2.0`, `HTTP/3`, `HTTP/1.1`, `SPDY/3.1`.
@@ -283,15 +295,19 @@ impl Matchers {
             && input.get(tok.span.end..next.span.start) == Some("/")
             && is_http_version(tok.text, next.text)
         {
-            return make_occurrence(input, tok.span.start, next.span.end, tok.context, TermKind::Protocol)
-                .map(|o| (o, 2));
+            return make_occurrence(
+                input,
+                tok.span.start,
+                next.span.end,
+                tok.context,
+                TermKind::Protocol,
+            )
+            .map(|o| (o, 2));
         }
 
         // F. Contextual HTTP 4xx/5xx right after `HTTP/<ver>" ` or `HTTP/<ver> `
         //    (handled when `i` is the status code itself, right after `HTTP/x.y`).
-        if is_http_error_status(tok.text)
-            && is_after_http_version(input, tokens, i)
-        {
+        if is_http_error_status(tok.text) && is_after_http_version(input, tokens, i) {
             return Some((
                 Occurrence {
                     token: tok,
@@ -308,19 +324,34 @@ impl Matchers {
             && input.get(tok.span.end..next.span.start) == Some(" ")
             && is_http_error_status(next.text)
         {
-            return make_occurrence(input, tok.span.start, next.span.end, tok.context, TermKind::ErrorCode)
-                .map(|o| (o, 2));
+            return make_occurrence(
+                input,
+                tok.span.start,
+                next.span.end,
+                tok.context,
+                TermKind::ErrorCode,
+            )
+            .map(|o| (o, 2));
         }
 
         // H. `status=503`, `statusCode=429`, `http_status=502`, `status_code=504`.
         if is_status_key(tok.text)
             && let Some(next) = tokens.get(i + 1)
             && same_context(tok, *next)
-            && matches!(input.get(tok.span.end..next.span.start), Some("=" | ": " | ":"))
+            && matches!(
+                input.get(tok.span.end..next.span.start),
+                Some("=" | ": " | ":")
+            )
             && is_http_error_status(next.text)
         {
-            return make_occurrence(input, tok.span.start, next.span.end, tok.context, TermKind::ErrorCode)
-                .map(|o| (o, 2));
+            return make_occurrence(
+                input,
+                tok.span.start,
+                next.span.end,
+                tok.context,
+                TermKind::ErrorCode,
+            )
+            .map(|o| (o, 2));
         }
 
         // I. `SQLSTATE 23505`, `SQLSTATE[23505]`, `SQLSTATE=23505`, `SQLSTATE: 42P01`.
@@ -331,7 +362,9 @@ impl Matchers {
             && matches!(between, " " | "=" | ":" | ": " | "[" | " [")
             && is_sqlstate_code(next.text)
         {
-            let end = if between.ends_with('[') && input.get(next.span.end..next.span.end + 1) == Some("]") {
+            let end = if between.ends_with('[')
+                && input.get(next.span.end..next.span.end + 1) == Some("]")
+            {
                 next.span.end + 1
             } else {
                 next.span.end
@@ -366,7 +399,9 @@ impl Matchers {
     #[must_use]
     pub fn is_cve_id(&self, text: &str) -> bool {
         let bytes = text.as_bytes();
-        bytes.first().is_some_and(|b| matches!(b, b'C' | b'G' | b'O' | b'R'))
+        bytes
+            .first()
+            .is_some_and(|b| matches!(b, b'C' | b'G' | b'O' | b'R'))
             && bytes.contains(&b'-')
             && self.cve_id.is_match(text)
     }
@@ -517,7 +552,11 @@ fn try_cli_flag<'a>(
             b.is_ascii_whitespace() || matches!(b, b'(' | b'[' | b'"' | b'\'' | b'`' | b'=')
         });
         let valid_body = tok.text.len() >= 2
-            && tok.text.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+            && tok
+                .text
+                .as_bytes()
+                .first()
+                .is_some_and(u8::is_ascii_lowercase)
             && tok
                 .text
                 .bytes()
@@ -540,12 +579,16 @@ fn try_cli_flag<'a>(
         let is_jvm_x = tb.len() >= 3
             && tb[0] == b'X'
             && tb[1].is_ascii_alphabetic()
-            && tb.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'+' | b'-' | b'.'));
+            && tb
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'+' | b'-' | b'.'));
         let is_jvm_d = tb.len() >= 4
             && tb[0] == b'D'
             && tb[1].is_ascii_alphabetic()
             && tb.contains(&b'.')
-            && tb.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+            && tb
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
         if clean_boundary && (is_jvm_x || is_jvm_d) {
             return make_occurrence(
                 input,
@@ -587,9 +630,12 @@ fn try_scoped_package<'a>(
     }
     let is_pkg_part = |s: &str| {
         !s.is_empty()
-            && s.as_bytes().first().is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-            && s.bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_' | b'.'))
+            && s.as_bytes()
+                .first()
+                .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+            && s.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_' | b'.')
+            })
     };
     if is_pkg_part(scope.text) && is_pkg_part(pkg.text) {
         make_occurrence(
@@ -617,10 +663,7 @@ fn is_http_version(proto: &str, ver: &str) -> bool {
 /// Returns `true` if `text` is a 4xx or 5xx HTTP status code (`400..=599`).
 fn is_http_error_status(text: &str) -> bool {
     let b = text.as_bytes();
-    b.len() == 3
-        && matches!(b[0], b'4' | b'5')
-        && b[1].is_ascii_digit()
-        && b[2].is_ascii_digit()
+    b.len() == 3 && matches!(b[0], b'4' | b'5') && b[1].is_ascii_digit() && b[2].is_ascii_digit()
 }
 
 /// Returns `true` if `tokens[i]` immediately follows an `HTTP/<ver>` token
@@ -663,7 +706,8 @@ fn is_status_key(text: &str) -> bool {
 fn is_sqlstate_code(text: &str) -> bool {
     let b = text.as_bytes();
     b.len() == 5
-        && b.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && b.iter()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
         && b.iter().any(u8::is_ascii_digit)
 }
 
@@ -684,11 +728,20 @@ fn try_exit_code<'a>(
         && same_context(mid, num)
         && (mid.text.eq_ignore_ascii_case("code") || mid.text.eq_ignore_ascii_case("status"))
         && input.get(tok.span.end..mid.span.start) == Some(" ")
-        && matches!(input.get(mid.span.end..num.span.start), Some(" " | "=" | ": " | ":"))
+        && matches!(
+            input.get(mid.span.end..num.span.start),
+            Some(" " | "=" | ": " | ":")
+        )
         && is_nonzero_exit_number(num.text)
     {
-        return make_occurrence(input, tok.span.start, num.span.end, tok.context, TermKind::ErrorCode)
-            .map(|o| (o, 3));
+        return make_occurrence(
+            input,
+            tok.span.start,
+            num.span.end,
+            tok.context,
+            TermKind::ErrorCode,
+        )
+        .map(|o| (o, 3));
     }
 
     // Form 2: `exitCode=<N>`, `exit_code=<N>`, `exitStatus=<N>`, `exit_status=<N>`.
@@ -698,11 +751,20 @@ fn try_exit_code<'a>(
         || tok.text.eq_ignore_ascii_case("exit_status"))
         && let Some(&num) = tokens.get(i + 1)
         && same_context(tok, num)
-        && matches!(input.get(tok.span.end..num.span.start), Some("=" | ": " | ":" | " "))
+        && matches!(
+            input.get(tok.span.end..num.span.start),
+            Some("=" | ": " | ":" | " ")
+        )
         && is_nonzero_exit_number(num.text)
     {
-        return make_occurrence(input, tok.span.start, num.span.end, tok.context, TermKind::ErrorCode)
-            .map(|o| (o, 2));
+        return make_occurrence(
+            input,
+            tok.span.start,
+            num.span.end,
+            tok.context,
+            TermKind::ErrorCode,
+        )
+        .map(|o| (o, 2));
     }
 
     None
@@ -817,7 +879,8 @@ pub fn is_config_key(text: &str) -> bool {
         return false;
     }
     let known_root = CONFIG_KEY_ROOTS.binary_search(&first).is_ok();
-    (segs >= 3 && (known_root || has_underscore)) || (segs == 2 && known_root && (has_underscore || last.contains('-')))
+    (segs >= 3 && (known_root || has_underscore))
+        || (segs == 2 && known_root && (has_underscore || last.contains('-')))
 }
 
 /// Common domain TLDs and file extensions that must not match `ConfigKey`.
@@ -1300,61 +1363,11 @@ const CONFIG_KEY_ROOTS: &[&str] = &[
 /// Common domain TLDs and file extensions rejected from `ConfigKey` /
 /// `FunctionSymbol`. Sorted for `binary_search`.
 const DOMAIN_AND_FILE_EXTS: &[&str] = &[
-    "arpa",
-    "c",
-    "cc",
-    "cfg",
-    "com",
-    "conf",
-    "cpp",
-    "css",
-    "csv",
-    "dev",
-    "edu",
-    "env",
-    "exe",
-    "go",
-    "gov",
-    "gz",
-    "h",
-    "hpp",
-    "htm",
-    "html",
-    "ini",
-    "internal",
-    "io",
-    "java",
-    "jpg",
-    "js",
-    "json",
-    "jsx",
-    "lan",
-    "local",
-    "lock",
-    "log",
-    "md",
-    "mdx",
-    "mjs",
-    "net",
-    "org",
-    "pdf",
-    "png",
-    "py",
-    "rb",
-    "rs",
-    "sh",
-    "sql",
-    "svg",
-    "tar",
-    "toml",
-    "ts",
-    "tsx",
-    "txt",
-    "wasm",
-    "xml",
-    "yaml",
-    "yml",
-    "zip",
+    "arpa", "c", "cc", "cfg", "com", "conf", "cpp", "css", "csv", "dev", "edu", "env", "exe", "go",
+    "gov", "gz", "h", "hpp", "htm", "html", "ini", "internal", "io", "java", "jpg", "js", "json",
+    "jsx", "lan", "local", "lock", "log", "md", "mdx", "mjs", "net", "org", "pdf", "png", "py",
+    "rb", "rs", "sh", "sql", "svg", "tar", "toml", "ts", "tsx", "txt", "wasm", "xml", "yaml",
+    "yml", "zip",
 ];
 
 /// Common English hyphenated prefixes rejected as kebab-case identifiers.
@@ -1731,9 +1744,7 @@ pub fn normalize_term(text: &str, kind: TermKind) -> String {
             .filter(|&c| c != '.')
             .map(|c| c.to_ascii_lowercase())
             .collect(),
-        TermKind::StandardId if text.contains(' ') => {
-            text.to_ascii_lowercase().replace(' ', "-")
-        }
+        TermKind::StandardId if text.contains(' ') => text.to_ascii_lowercase().replace(' ', "-"),
         TermKind::ErrorCode => normalize_error_code(text),
         _ => text.to_ascii_lowercase(),
     }
@@ -1751,7 +1762,13 @@ fn normalize_error_code(text: &str) -> String {
             return format!("sqlstate {code}");
         }
     }
-    for prefix in ["exitcode=", "exit_code=", "exitcode:", "exit_code:", "exitcode "] {
+    for prefix in [
+        "exitcode=",
+        "exit_code=",
+        "exitcode:",
+        "exit_code:",
+        "exitcode ",
+    ] {
         if let Some(rest) = lower.strip_prefix(prefix) {
             let num = rest.trim();
             if !num.is_empty() && num.bytes().all(|b| b.is_ascii_digit()) {

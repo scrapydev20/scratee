@@ -182,9 +182,8 @@ pub fn extract_text_with_options(
         result.terms.truncate(k);
         result.metadata_tags = scratee_core::scorer::metadata_tags(&result.terms);
     }
-    let remediations = include_fixes.then(|| {
-        collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-    });
+    let remediations = include_fixes
+        .then(|| collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind))));
     Ok(TextExtractionWithFixes {
         result,
         remediations,
@@ -238,9 +237,8 @@ pub fn extract_log_text_with_options(
     let result =
         scratee_log::extract_log_str(&configured, text, log_options(top_k, focus_failures))
             .map_err(|e| e.to_string())?;
-    let remediations = include_fixes.then(|| {
-        collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
-    });
+    let remediations = include_fixes
+        .then(|| collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind))));
     Ok(LogExtractionWithFixes {
         result,
         remediations,
@@ -634,8 +632,8 @@ mod tests {
         assert!(raw.remediations.is_none());
         assert!(raw.result.terms.iter().any(|t| t.term == "GET"));
 
-        let hint = lookup_term_remediation("OOMKilled", "infra_state")
-            .unwrap_or_else(|e| panic!("{e}"));
+        let hint =
+            lookup_term_remediation("OOMKilled", "infra_state").unwrap_or_else(|e| panic!("{e}"));
         assert!(hint.is_some());
         assert!(lookup_term_remediation("OOMKilled", "bogus_kind").is_err());
         assert_eq!(ALL_TERM_KINDS.len(), 11);

@@ -85,14 +85,21 @@ fn run_golden_fixture(input_name: &str, expected_name: &str, expect_raw_spans: b
     //    b) Every normalized span slices &normalized.text to a valid char boundary.
     let mut total_raw_spans = 0usize;
     for term in &result.terms {
-        assert_eq!(term.count, term.spans.len(), "[{input_name}] count mismatch for {term:?}");
+        assert_eq!(
+            term.count,
+            term.spans.len(),
+            "[{input_name}] count mismatch for {term:?}"
+        );
         for span in &term.spans {
             assert!(
                 normalized.text.is_char_boundary(span.start)
                     && normalized.text.is_char_boundary(span.end),
                 "[{input_name}] non-boundary normalized span {span:?} for {term:?}"
             );
-            let slice = normalized.text.get(span.start..span.end).unwrap_or_default();
+            let slice = normalized
+                .text
+                .get(span.start..span.end)
+                .unwrap_or_default();
             assert!(!slice.is_empty(), "[{input_name}] empty slice for {term:?}");
             assert_eq!(
                 scratee_core::matchers::normalize_term(slice, term.kind),
@@ -139,8 +146,8 @@ fn golden_k8s_worker_oom() {
 
 #[test]
 fn golden_github_actions_rust() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/golden_logs/github_actions_rust.log");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden_logs/github_actions_rust.log");
     let raw = std::fs::read(&path).unwrap_or_default();
     assert!(
         raw.contains(&0x1b),
