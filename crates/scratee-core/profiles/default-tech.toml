@@ -10,9 +10,14 @@ max_acronym_len = 6
 cve_id = 1.00
 standard_id = 0.97
 error_code = 0.95
+infra_state = 0.93
+protocol = 0.91
 function_symbol = 0.90
+config_key = 0.85
+cli_flag = 0.82
 identifier = 0.80
 acronym = 0.70
+technical_phrase = 0.78
 
 [context_boosts]
 heading = 1.35

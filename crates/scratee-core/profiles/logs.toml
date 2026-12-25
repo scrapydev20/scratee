@@ -17,9 +17,14 @@ max_acronym_len = 6
 cve_id = 0.95
 standard_id = 0.92
 error_code = 1.00
+infra_state = 0.96
+protocol = 0.86
 function_symbol = 0.85
+config_key = 0.78
+cli_flag = 0.76
 identifier = 0.70
 acronym = 0.55
+technical_phrase = 0.88
 
 [context_boosts]
 # Logs have no Markdown structure worth boosting, except backtick-quoted
@@ -70,6 +75,7 @@ identifiers = [
     "trace_id", "span_id", "request_id", "req_id", "correlation_id", "session_id",
     "user_id", "status_code", "response_time", "duration_ms", "edge_location",
     "ray_id", "log_level", "client_ip", "remote_addr", "user_agent",
+    "container_id", "containerid", "pod_uid", "poduid", "user_email", "useremail",
     "traceid", "spanid", "requestid", "userid", "statuscode", "useragent",
     "github", "gitlab", "javascript", "typescript", "powershell", "macos",
     "nodejs", "devops"

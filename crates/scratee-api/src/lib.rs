@@ -22,6 +22,7 @@
 //!
 //! This crate never logs request bodies, document text or extracted terms.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -31,7 +32,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use scratee_core::{ExtractionResult, Extractor};
+use scratee_core::{ExtractionResult, Extractor, RemediationHint, collect_remediations};
 use scratee_log::{LogExtractionResult, LogOptions};
 use scratee_pdf::{PdfExtractionResult, ScrateePdfError};
 use serde::{Deserialize, Serialize};
@@ -76,13 +77,17 @@ pub struct ExtractRequest {
     /// Keep at most this many terms (and their metadata tags).
     #[serde(default)]
     pub top_k: Option<usize>,
+    /// Attach a deduplicated `remediations` map of deterministic fixes.
+    #[serde(default)]
+    pub include_fixes: Option<bool>,
 }
 
 /// `POST /v1/extract/log` request body.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExtractLogRequest {
-    /// Raw log text: console output (ANSI colors welcome) or NDJSON.
+    /// Raw log text: console output (ANSI colors welcome), NDJSON, logfmt,
+    /// syslog, web/proxy, or CI/CD logs.
     pub text: String,
     /// Keep at most this many terms (and their metadata tags).
     #[serde(default)]
@@ -90,6 +95,27 @@ pub struct ExtractLogRequest {
     /// Extract only failure lines and the 3 lines around each.
     #[serde(default)]
     pub focus_failures: Option<bool>,
+    /// Attach a deduplicated `remediations` map of deterministic fixes.
+    #[serde(default)]
+    pub include_fixes: Option<bool>,
+}
+
+/// `POST /v1/extract` JSON response body.
+#[derive(Debug, Serialize)]
+pub struct ExtractResponse {
+    #[serde(flatten)]
+    pub result: ExtractionResult,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remediations: Option<BTreeMap<String, RemediationHint>>,
+}
+
+/// `POST /v1/extract/log` JSON response body.
+#[derive(Debug, Serialize)]
+pub struct ExtractLogResponse {
+    #[serde(flatten)]
+    pub result: LogExtractionResult,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remediations: Option<BTreeMap<String, RemediationHint>>,
 }
 
 /// `POST /v1/extract/pdf` query string.
@@ -243,16 +269,23 @@ async fn health() -> Json<Health> {
 async fn extract(
     State(state): State<AppState>,
     request: Result<Json<ExtractRequest>, JsonRejection>,
-) -> Result<Json<ExtractionResult>, ApiError> {
+) -> Result<Json<ExtractResponse>, ApiError> {
     let Json(request) = request?;
     let extractor = state.default_tech;
+    let include_fixes = request.include_fixes.unwrap_or(false);
     let result = tokio::task::spawn_blocking(move || {
         let mut result = extractor.extract(&request.text);
         if let Some(k) = request.top_k {
             result.terms.truncate(k);
             result.metadata_tags = scratee_core::scorer::metadata_tags(&result.terms);
         }
-        result
+        let remediations = include_fixes.then(|| {
+            collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
+        });
+        ExtractResponse {
+            result,
+            remediations,
+        }
     })
     .await
     .map_err(|_| ApiError::internal())?;
@@ -262,15 +295,23 @@ async fn extract(
 async fn extract_log(
     State(state): State<AppState>,
     request: Result<Json<ExtractLogRequest>, JsonRejection>,
-) -> Result<Json<LogExtractionResult>, ApiError> {
+) -> Result<Json<ExtractLogResponse>, ApiError> {
     let Json(request) = request?;
     let extractor = state.logs;
+    let include_fixes = request.include_fixes.unwrap_or(false);
     let options = LogOptions {
         focus_failures: request.focus_failures.unwrap_or(false),
         top_k: request.top_k,
     };
     let result = tokio::task::spawn_blocking(move || {
-        scratee_log::extract_log_str(&extractor, &request.text, options)
+        let result = scratee_log::extract_log_str(&extractor, &request.text, options)?;
+        let remediations = include_fixes.then(|| {
+            collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
+        });
+        Ok::<_, scratee_log::ScrateeLogError>(ExtractLogResponse {
+            result,
+            remediations,
+        })
     })
     .await
     .map_err(|_| ApiError::internal())?

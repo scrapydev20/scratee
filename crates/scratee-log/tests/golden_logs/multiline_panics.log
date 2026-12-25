@@ -1,0 +1,12 @@
+2026-12-24T20:35:10Z ERROR worker: thread 'tokio-runtime-worker' panicked at src/wal/segment.rs:142:9:
+failed to fsync WAL segment: Os { code: 28, kind: StorageFull, message: "No space left on device" }
+stack backtrace:
+   0: 0x55a9c8f1b240 - std::panicking::begin_panic_handler
+   1: 0x55a9c8f204a8 - time_core::wal::Segment::append_batch
+   2: 0x55a9c8f4112c - tokio::runtime::task::raw::poll
+
+2026-12-24T20:35:14Z ERROR billing: Unhandled exception during invoice sync
+Traceback (most recent call last):
+  File "/app/billing/sync.py", line 88, in process_batch
+    cursor.execute(query, params)
+psycopg2.errors.UniqueViolation: duplicate key value violates unique constraint "invoices_pkey"

@@ -1,0 +1,22 @@
+{
+  "expected_extracted": [
+    "--release",
+    "--locked",
+    "scratee-core",
+    "E0382",
+    "tokio::sync::RwLock",
+    "RUSTSEC-2024-0384",
+    "GHSA-7r3h-m5j6-3q42",
+    "RUST_BACKTRACE",
+    "exit code 101"
+  ],
+  "expected_ignored": [
+    "2026-12-24T20:22:01.112Z",
+    "a1b2c3d4e5f678901234567890abcdef12345678",
+    "Run",
+    "Compiling",
+    "Error",
+    "Process",
+    "completed"
+  ]
+}

@@ -75,7 +75,10 @@ use scratee_core::{ExtractedTerm, Extractor, Span, TermKind};
 use serde::{Deserialize, Serialize};
 
 pub use error::{Result, ScrateeLogError};
-pub use normalize::{LogOptions, NormalizedLog, normalize_log, normalize_log_with};
+pub use normalize::{
+    LogFormat, LogOptions, NormalizedLog, detect_log_format, normalize_log, normalize_log_with,
+    strip_ansi_with_map,
+};
 
 /// One extracted term, with the input lines it appears on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -88,10 +91,18 @@ pub struct LogTerm {
     pub kind: TermKind,
     /// Score in `[0.0, 1.0]`.
     pub score: f64,
+    /// Deterministic intrinsic signal specificity score in `[0.0, 1.0]`.
+    #[serde(default)]
+    pub signal_score: f64,
     /// Number of occurrences.
     pub count: usize,
     /// Occurrence spans into the normalized text, ascending.
     pub spans: Vec<Span>,
+    /// Occurrence spans mapped back to exact UTF-8 byte offsets in the raw
+    /// input (for occurrences on raw/ANSI-stripped lines; omitted for parsed
+    /// JSON/logfmt fields).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub raw_spans: Vec<Span>,
     /// 1-indexed input lines with an occurrence, ascending and deduplicated.
     pub lines: Vec<usize>,
 }
@@ -103,6 +114,9 @@ pub struct LogExtractionResult {
     pub engine_version: String,
     /// Name of the profile used (normally `"logs"`).
     pub profile: String,
+    /// Auto-detected dominant log format.
+    #[serde(default)]
+    pub detected_format: LogFormat,
     /// Number of lines in the input.
     pub total_lines: usize,
     /// Number of input lines extracted from: all of them, or the failure
@@ -226,6 +240,7 @@ pub fn extract_normalized(
     LogExtractionResult {
         engine_version: core.engine_version,
         profile: core.profile,
+        detected_format: log.detected_format,
         total_lines: log.total_lines,
         processed_lines: log.processed_lines,
         json_lines_detected: log.json_lines_detected,
@@ -249,7 +264,10 @@ fn rerank(terms: &mut [LogTerm], log: &NormalizedLog, saturation_k: f64) {
             .any(|line| log.failure_lines.binary_search(line).is_ok());
         let identifier = term.kind == TermKind::Identifier;
         let mut factor = 1.0;
-        if matches!(term.kind, TermKind::ErrorCode | TermKind::CveId) {
+        if matches!(
+            term.kind,
+            TermKind::ErrorCode | TermKind::CveId | TermKind::InfraState
+        ) {
             factor *= ERROR_KIND_BOOST;
         }
         if has_failures {
@@ -291,13 +309,20 @@ fn with_lines(term: ExtractedTerm, log: &NormalizedLog) -> LogTerm {
         .iter()
         .filter_map(|span| log.source_line(span.start))
         .collect();
+    let raw_spans: Vec<Span> = term
+        .spans
+        .iter()
+        .filter_map(|&span| log.map_to_raw_span(span))
+        .collect();
     LogTerm {
         term: term.term,
         normalized: term.normalized,
         kind: term.kind,
         score: term.score,
+        signal_score: term.signal_score,
         count: term.count,
         spans: term.spans,
+        raw_spans,
         lines: lines.into_iter().collect(),
     }
 }

@@ -1,0 +1,101 @@
+name: CI with SCRATEE Failure Triage
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run build and tests (capture log)
+        shell: bash
+        run: |
+          set -o pipefail
+          # Replace with your actual build/test command (npm test, pytest, go test, etc.)
+          cargo test --workspace --color always 2>&1 | tee ci_output.log
+
+      - name: Install SCRATEE (on failure only)
+        if: failure()
+        run: |
+          # Swap with a prebuilt GitHub Release binary download for faster CI runs
+          cargo install scratee --locked
+
+      - name: Run SCRATEE log triage
+        if: failure()
+        run: |
+          scratee extract ci_output.log --log --fixes --format json > triage.json
+
+      - name: Publish triage report to Job Summary & PR comment
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('triage.json', 'utf8'));
+            const doc = (data.documents && data.documents[0]) || data;
+
+            const terms = (doc.terms || []).slice(0, 15);
+            const remediations = doc.remediations || {};
+            const marker = '<!-- scratee-failure-triage -->';
+
+            let body = `${marker}\n### 🔍 SCRATEE Failure Triage\n\n`;
+
+            const fixEntries = Object.entries(remediations);
+            if (fixEntries.length > 0) {
+              body += `#### Suggested Fixes\n`;
+              body += `| Error / Signal | Likely Cause | Recommended Fix | Verify |\n`;
+              body += `| :--- | :--- | :--- | :--- |\n`;
+              for (const [term, info] of fixEntries) {
+                const cmd = info.verify_cmd ? `\`${info.verify_cmd}\`` : '—';
+                body += `| \`${term}\` | ${info.cause} | ${info.fix} | ${cmd} |\n`;
+              }
+              body += `\n`;
+            } else {
+              body += `_No static remediation hints matched. Review extracted signals below._\n\n`;
+            }
+
+            if (terms.length > 0) {
+              const summaryList = terms
+                .map(t => `\`${t.term || t.normalized}\``)
+                .join(', ');
+              body += `**Top Extracted Signals:** ${summaryList}\n`;
+            }
+
+            await core.summary.addRaw(body).write();
+
+            if (context.eventName === 'pull_request') {
+              const { owner, repo } = context.repo;
+              const issue_number = context.payload.pull_request.number;
+
+              const { data: comments } = await github.rest.issues.listComments({
+                owner,
+                repo,
+                issue_number,
+              });
+
+              const existing = comments.find(c => c.body && c.body.includes(marker));
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number,
+                  body,
+                });
+              }
+            }

@@ -534,12 +534,30 @@ async fn log_malformed_requests_get_json_errors() {
 }
 
 #[tokio::test]
+async fn log_include_fixes_returns_deduplicated_remediations() {
+    let log = "ERROR OOMKilled exitCode=137\nERROR OOMKilled\nERROR ECONNRESET\n";
+    let (status, body) = extract_log(&json!({ "text": log, "include_fixes": true })).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let v: Value = parse(&body);
+    let rem = v["remediations"].as_object();
+    assert!(
+        rem.is_some_and(|m| m.contains_key("OOMKilled") && m.contains_key("ECONNRESET")),
+        "{v}"
+    );
+    // Omitted when include_fixes is false or omitted.
+    let (_, body_no_fix) = extract_log(&json!({ "text": log })).await;
+    let v_no_fix: Value = parse(&body_no_fix);
+    assert!(v_no_fix.get("remediations").is_none(), "{v_no_fix}");
+}
+
+#[tokio::test]
 async fn markdown_route_still_uses_default_tech() {
     let (status, body) = extract(&json!({ "text": "SIGKILL and TS2322" })).await;
     assert_eq!(status, StatusCode::OK);
     let result: ExtractionResult = parse(&body);
     assert_eq!(result.profile, "default-tech");
-    let names: Vec<&str> = result.terms.iter().map(|t| t.term.as_str()).collect();
-    assert_eq!(names, vec!["TS2322"]);
-    assert_eq!(result.terms[0].kind, scratee_core::TermKind::Acronym);
+    let ts = result.terms.iter().find(|t| t.term == "TS2322");
+    assert_eq!(ts.map(|t| t.kind), Some(scratee_core::TermKind::Acronym));
+    let sig = result.terms.iter().find(|t| t.term == "SIGKILL");
+    assert_eq!(sig.map(|t| t.kind), Some(scratee_core::TermKind::ErrorCode));
 }

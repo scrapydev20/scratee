@@ -69,11 +69,11 @@ pub fn color_enabled(
 #[must_use]
 pub const fn kind_color(kind: TermKind) -> Color {
     match kind {
-        TermKind::ErrorCode => CORAL,
+        TermKind::ErrorCode | TermKind::InfraState => CORAL,
         TermKind::CveId => AMBER,
-        TermKind::StandardId | TermKind::Identifier => CYAN,
-        TermKind::FunctionSymbol => BLUE,
-        TermKind::Acronym => SLATE,
+        TermKind::StandardId | TermKind::Protocol | TermKind::Identifier | TermKind::CliFlag => CYAN,
+        TermKind::FunctionSymbol | TermKind::ConfigKey => BLUE,
+        TermKind::Acronym | TermKind::TechnicalPhrase => SLATE,
     }
 }
 

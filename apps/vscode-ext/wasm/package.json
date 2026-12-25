@@ -1,7 +1,7 @@
 {
   "name": "scratee-wasm",
   "description": "WebAssembly bindings for scratee-core, scratee-pdf and scratee-log: term extraction in the browser.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",

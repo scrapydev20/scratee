@@ -1,0 +1,3 @@
+2026-12-24T20:18:11.004129Z stderr F Warning  BackOff    pod/payment-worker-7f9b8c6d5-x9k2p  Back-off restarting failed container ledger-sync in pod payment-worker-7f9b8c6d5-x9k2p_prod(8c4d2e1f-9a0b-4c3d-8e7f-1a2b3c4d5e6f)
+2026-12-24T20:18:11.008912Z stderr F Normal   Killing    pod/payment-worker-7f9b8c6d5-x9k2p  Container ledger-sync terminated: reason=OOMKilled exitCode=137 containerID=containerd://9f8e7d6c5b4a3210fedcba98765432109f8e7d6c5b4a3210fedcba9876543210
+2026-12-24T20:18:12.441002Z stderr F Warning  Failed     pod/ingestor-api-5c4d3b2a1-m4n8q   Error: CrashLoopBackOff; failed to pull image: ImagePullBackOff from 10.96.0.1:443 (DEADLINE_EXCEEDED)

@@ -10,17 +10,49 @@
 import * as wasm from '../wasm/scratee_wasm';
 import { OffsetRange, utf8SpansToUtf16 } from './utf8';
 
-export type TermKind = 'cve_id' | 'standard_id' | 'error_code' | 'function_symbol' | 'identifier' | 'acronym';
+export type TermKind =
+  | 'cve_id'
+  | 'standard_id'
+  | 'error_code'
+  | 'infra_state'
+  | 'protocol'
+  | 'function_symbol'
+  | 'config_key'
+  | 'cli_flag'
+  | 'identifier'
+  | 'acronym'
+  | 'technical_phrase';
 
 /** All kinds, in matcher precedence order. */
 export const TERM_KINDS: readonly TermKind[] = [
   'cve_id',
   'standard_id',
   'error_code',
+  'infra_state',
+  'protocol',
   'function_symbol',
+  'config_key',
+  'cli_flag',
   'identifier',
   'acronym',
+  'technical_phrase',
 ];
+
+export interface FilterConfig {
+  enabled: boolean;
+  filter_temporal_and_metrics: boolean;
+  filter_ephemeral_ids: boolean;
+  filter_high_entropy: boolean;
+  normalize_k8s_pod_suffixes: boolean;
+  filter_boilerplate: boolean;
+  include_network_addresses: boolean;
+}
+
+export interface RemediationHint {
+  cause: string;
+  fix: string;
+  verify_cmd?: string;
+}
 
 export interface Span {
   start: number;
@@ -32,6 +64,7 @@ export interface ExtractedTerm {
   normalized: string;
   kind: TermKind;
   score: number;
+  signal_score?: number;
   count: number;
   /** UTF-8 byte spans into the input text, ascending. */
   spans: Span[];
@@ -43,6 +76,7 @@ export interface ExtractionResult {
   input_bytes: number;
   terms: ExtractedTerm[];
   metadata_tags: string[];
+  remediations?: Record<string, RemediationHint>;
 }
 
 export interface LogTerm extends ExtractedTerm {
@@ -51,11 +85,13 @@ export interface LogTerm extends ExtractedTerm {
    * *normalized* log text (see {@link normalizeLog}), not the input.
    */
   lines: number[];
+  raw_spans?: Span[];
 }
 
 export interface LogExtractionResult {
   engine_version: string;
   profile: string;
+  detected_format?: string;
   total_lines: number;
   processed_lines: number;
   json_lines_detected: number;
@@ -64,6 +100,7 @@ export interface LogExtractionResult {
   normalized_bytes: number;
   terms: LogTerm[];
   metadata_tags: string[];
+  remediations?: Record<string, RemediationHint>;
 }
 
 export function engineVersion(): string {

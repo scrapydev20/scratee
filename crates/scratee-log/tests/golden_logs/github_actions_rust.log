@@ -1,0 +1,5 @@
+2026-12-24T20:22:01.112Z [36;1mRun cargo build --release --locked[0m
+2026-12-24T20:22:04.519Z [32m   Compiling[0m scratee-core v0.2.0 (/home/runner/work/scratee/scratee/crates/scratee-core)
+2026-12-24T20:22:09.883Z [31;1merror[E0382][0m: borrow of moved value: `tokio::sync::RwLock` in commit a1b2c3d4e5f678901234567890abcdef12345678
+2026-12-24T20:22:10.004Z ::error title=Security Audit::Crate vulnerable to RUSTSEC-2024-0384 (GHSA-7r3h-m5j6-3q42); set RUST_BACKTRACE=1 for details
+2026-12-24T20:22:10.119Z [31mError: Process completed with exit code 101.[0m

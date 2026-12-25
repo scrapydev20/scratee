@@ -9,10 +9,13 @@
 //! serializing the `scratee-core`, `scratee-log` or `scratee-pdf` result
 //! directly. The capping lives here, never in `scratee-core`.
 
+use std::collections::BTreeMap;
 use std::ops::Not;
 
-use scratee_core::{ExtractedTerm, ExtractionResult, Span, TermKind};
-use scratee_log::{LogExtractionResult, LogTerm};
+use scratee_core::{
+    ExtractedTerm, ExtractionResult, RemediationHint, Span, TermKind, collect_remediations,
+};
+use scratee_log::{LogExtractionResult, LogFormat, LogTerm};
 use scratee_pdf::{PdfDocumentSummary, PdfExtractionResult, PdfPageResult};
 use serde::Serialize;
 
@@ -27,8 +30,11 @@ struct TermView<'a> {
     normalized: &'a str,
     kind: TermKind,
     score: f64,
+    signal_score: f64,
     count: usize,
     spans: &'a [Span],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    raw_spans: Option<&'a [Span]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lines: Option<&'a [usize]>,
     #[serde(skip_serializing_if = "Not::not")]
@@ -51,8 +57,10 @@ impl<'a> TermView<'a> {
             normalized: &t.normalized,
             kind: t.kind,
             score: t.score,
+            signal_score: t.signal_score,
             count: t.count,
             spans,
+            raw_spans: None,
             lines: None,
             spans_truncated,
         }
@@ -60,21 +68,25 @@ impl<'a> TermView<'a> {
 
     fn log(t: &'a LogTerm, cap: Option<usize>) -> Self {
         let (spans, spans_cut) = capped(&t.spans, cap);
+        let (raw_spans_slice, raw_cut) = capped(&t.raw_spans, cap);
         let (lines, lines_cut) = capped(&t.lines, cap);
         Self {
             term: &t.term,
             normalized: &t.normalized,
             kind: t.kind,
             score: t.score,
+            signal_score: t.signal_score,
             count: t.count,
             spans,
+            raw_spans: (!raw_spans_slice.is_empty()).then_some(raw_spans_slice),
             lines: Some(lines),
-            spans_truncated: spans_cut || lines_cut,
+            spans_truncated: spans_cut || raw_cut || lines_cut,
         }
     }
 }
 
-/// `scratee_core::ExtractionResult` with capped spans.
+/// `scratee_core::ExtractionResult` with capped spans and optional
+/// deduplicated remediation hints.
 #[derive(Debug, Serialize)]
 pub struct CoreView<'a> {
     engine_version: &'a str,
@@ -82,27 +94,42 @@ pub struct CoreView<'a> {
     input_bytes: usize,
     terms: Vec<TermView<'a>>,
     metadata_tags: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remediations: Option<BTreeMap<String, RemediationHint>>,
 }
 
 impl<'a> CoreView<'a> {
     /// Caps each term's spans at `cap` (`None` keeps them all).
     #[must_use]
     pub fn new(r: &'a ExtractionResult, cap: Option<usize>) -> Self {
+        Self::with_fixes(r, cap, false)
+    }
+
+    /// Caps spans at `cap` and, when `include_fixes` is `true`, attaches a
+    /// deduplicated `remediations` map keyed by canonical term.
+    #[must_use]
+    pub fn with_fixes(r: &'a ExtractionResult, cap: Option<usize>, include_fixes: bool) -> Self {
+        let remediations = include_fixes.then(|| {
+            collect_remediations(r.terms.iter().map(|t| (t.term.as_str(), t.kind)))
+        });
         Self {
             engine_version: &r.engine_version,
             profile: &r.profile,
             input_bytes: r.input_bytes,
             terms: r.terms.iter().map(|t| TermView::core(t, cap)).collect(),
             metadata_tags: &r.metadata_tags,
+            remediations,
         }
     }
 }
 
-/// `scratee_log::LogExtractionResult` with capped spans and lines.
+/// `scratee_log::LogExtractionResult` with capped spans and lines and optional
+/// deduplicated remediation hints.
 #[derive(Debug, Serialize)]
 pub struct LogView<'a> {
     engine_version: &'a str,
     profile: &'a str,
+    detected_format: LogFormat,
     total_lines: usize,
     processed_lines: usize,
     json_lines_detected: usize,
@@ -111,15 +138,32 @@ pub struct LogView<'a> {
     normalized_bytes: usize,
     terms: Vec<TermView<'a>>,
     metadata_tags: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remediations: Option<BTreeMap<String, RemediationHint>>,
 }
 
 impl<'a> LogView<'a> {
     /// Caps each term's spans and lines at `cap` (`None` keeps them all).
     #[must_use]
     pub fn new(r: &'a LogExtractionResult, cap: Option<usize>) -> Self {
+        Self::with_fixes(r, cap, false)
+    }
+
+    /// Caps spans/lines at `cap` and, when `include_fixes` is `true`, attaches
+    /// a deduplicated `remediations` map keyed by canonical term.
+    #[must_use]
+    pub fn with_fixes(
+        r: &'a LogExtractionResult,
+        cap: Option<usize>,
+        include_fixes: bool,
+    ) -> Self {
+        let remediations = include_fixes.then(|| {
+            collect_remediations(r.terms.iter().map(|t| (t.term.as_str(), t.kind)))
+        });
         Self {
             engine_version: &r.engine_version,
             profile: &r.profile,
+            detected_format: r.detected_format,
             total_lines: r.total_lines,
             processed_lines: r.processed_lines,
             json_lines_detected: r.json_lines_detected,
@@ -128,6 +172,7 @@ impl<'a> LogView<'a> {
             normalized_bytes: r.normalized_bytes,
             terms: r.terms.iter().map(|t| TermView::log(t, cap)).collect(),
             metadata_tags: &r.metadata_tags,
+            remediations,
         }
     }
 }

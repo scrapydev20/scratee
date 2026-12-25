@@ -14,7 +14,7 @@
 const WASM_MODULE = './wasm/scratee_wasm.js';
 // Bump with every release: it changes the .wasm URL, so browsers drop the
 // year-long cached copy (vercel.json marks /wasm/*.wasm immutable).
-const WASM_VERSION = '0.2.0';
+const WASM_VERSION = '0.2.1';
 const SAMPLE_PDF_URL = './samples/sample-spec.pdf';
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_HIGHLIGHT_BYTES = 2 * 1024 * 1024;
@@ -22,7 +22,19 @@ const MAX_HIGHLIGHT_BYTES = 2 * 1024 * 1024;
 const MAX_TOP_K = 1_000_000;
 const TEXT_EXTS = new Set(['md', 'mdx', 'txt']);
 const LOG_EXTS = new Set(['log']);
-const KINDS = new Set(['cve_id', 'standard_id', 'error_code', 'function_symbol', 'identifier', 'acronym']);
+const KINDS = new Set([
+  'cve_id',
+  'standard_id',
+  'error_code',
+  'infra_state',
+  'protocol',
+  'function_symbol',
+  'config_key',
+  'cli_flag',
+  'identifier',
+  'acronym',
+  'technical_phrase',
+]);
 const COPY_FLASH_MS = 1500;
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
