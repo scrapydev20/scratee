@@ -32,14 +32,7 @@ pub const KINDS: [TermKind; 6] = [
 /// The kind as it appears in JSON.
 #[must_use]
 pub const fn kind_name(kind: TermKind) -> &'static str {
-    match kind {
-        TermKind::CveId => "cve_id",
-        TermKind::StandardId => "standard_id",
-        TermKind::ErrorCode => "error_code",
-        TermKind::FunctionSymbol => "function_symbol",
-        TermKind::Identifier => "identifier",
-        TermKind::Acronym => "acronym",
-    }
+    kind.as_str()
 }
 
 /// Whether keys go to the term list or to the filter prompt.

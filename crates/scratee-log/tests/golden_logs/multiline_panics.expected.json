@@ -1,0 +1,29 @@
+{
+  "expected_extracted": [
+    "fsync",
+    "WAL segment",
+    "StorageFull",
+    "No space left on device",
+    "std::panicking::begin_panic_handler",
+    "time_core::wal::Segment::append_batch",
+    "tokio::runtime::task::raw::poll",
+    "psycopg2.errors.UniqueViolation",
+    "invoices_pkey"
+  ],
+  "expected_ignored": [
+    "2026-12-24T20:35:10Z",
+    "2026-12-24T20:35:14Z",
+    "ERROR",
+    "0x55a9c8f1b240",
+    "0x55a9c8f204a8",
+    "0x55a9c8f4112c",
+    "142:9",
+    "line 88",
+    "Traceback",
+    "most recent call last",
+    "File",
+    "line",
+    "worker",
+    "billing"
+  ]
+}

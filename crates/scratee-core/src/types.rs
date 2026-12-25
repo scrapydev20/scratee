@@ -9,18 +9,60 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TermKind {
-    /// Security vulnerability and advisory IDs, e.g. `CVE-2026-18421`, `CWE-79`, `GHSA-jfh8-c2jp-5v3q`.
+    /// Security vulnerability and advisory IDs, e.g. `CVE-2026-18421`, `CWE-79`,
+    /// `GHSA-jfh8-c2jp-5v3q`, `OSV-2023-1234`, `RUSTSEC-2024-0384`.
     CveId,
-    /// Protocol and standard IDs, e.g. `EIP-1559`, `ERC-20`, `RFC-9110`.
+    /// Protocol and standard IDs, e.g. `EIP-1559`, `ERC-20`, `RFC-9110`,
+    /// `RFC 9110`, `PKCS#11`.
     StandardId,
-    /// Compiler/system/service error codes, e.g. `ERR_CONNECTION_RESET`, `ECONNREFUSED`, `E0382`.
+    /// Compiler/system/service/DB/cloud error, exit, and status codes, e.g.
+    /// `ERR_CONNECTION_RESET`, `ECONNREFUSED`, `E0382`, `SIGKILL`,
+    /// `SQLSTATE 23505`, `ORA-00942`, `DEADLINE_EXCEEDED`, `exitCode=137`, `502`.
     ErrorCode,
-    /// Explicit call/path symbols, e.g. `parseFlow()`, `std::mem::drop`.
+    /// Infrastructure, runtime, and Kubernetes workload states, e.g.
+    /// `CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`, `FailedScheduling`,
+    /// `CreateContainerConfigError`, `NodeNotReady`, `Evicted`, `Pending`.
+    InfraState,
+    /// Network and cryptographic protocols/versions, e.g. `TLSv1.3`, `mTLS`,
+    /// `QUIC`, `gRPC`, `HTTP/2.0`, `HTTP/3`, `BGP`, `DNSSEC`.
+    Protocol,
+    /// Explicit call/path/qualified symbols, e.g. `parseFlow()`, `std::mem::drop`,
+    /// `tokio::sync::RwLock`, `psycopg2.errors.UniqueViolation`.
     FunctionSymbol,
-    /// `snake_case`, `camelCase`, `PascalCase`, `SCREAMING_SNAKE_CASE` identifiers.
+    /// Dotted configuration keys and scoped package names, e.g.
+    /// `net.ipv4.tcp_keepalive_time`, `@org/pkg`.
+    ConfigKey,
+    /// Command-line flags, e.g. `--release`, `--locked`, `-Xmx4g`.
+    CliFlag,
+    /// `snake_case`, `camelCase`, `PascalCase`, `SCREAMING_SNAKE_CASE`,
+    /// kebab-case service/crate names, and low-level system identifiers.
     Identifier,
     /// Short uppercase alphanumeric tokens, e.g. `RAG`, `BM25`, `TLS`, `L2`.
     Acronym,
+    /// High-signal multi-word technical collocations and OS/proxy error
+    /// phrases, e.g. `connection pool`, `upstream timed out`, `WAL segment`,
+    /// `No space left on device`.
+    TechnicalPhrase,
+}
+
+impl TermKind {
+    /// Canonical `snake_case` name used in JSON and UI labels.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::CveId => "cve_id",
+            Self::StandardId => "standard_id",
+            Self::ErrorCode => "error_code",
+            Self::InfraState => "infra_state",
+            Self::Protocol => "protocol",
+            Self::FunctionSymbol => "function_symbol",
+            Self::ConfigKey => "config_key",
+            Self::CliFlag => "cli_flag",
+            Self::Identifier => "identifier",
+            Self::Acronym => "acronym",
+            Self::TechnicalPhrase => "technical_phrase",
+        }
+    }
 }
 
 /// A half-open UTF-8 byte range `[start, end)` into the **original** input `&str`.
@@ -104,6 +146,10 @@ pub struct ExtractedTerm {
     pub kind: TermKind,
     /// Normalized score in `[0.0, 1.0]`.
     pub score: f64,
+    /// Deterministic intrinsic signal specificity score in `[0.0, 1.0]`
+    /// based on `TermKind` and structural specificity.
+    #[serde(default)]
+    pub signal_score: f64,
     /// Number of occurrences in the document.
     pub count: usize,
     /// Occurrence spans, sorted ascending by `start`.

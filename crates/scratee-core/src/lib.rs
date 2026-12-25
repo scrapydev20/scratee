@@ -21,15 +21,19 @@
 //! ```
 
 pub mod error;
+pub mod filter;
 pub mod matchers;
 pub mod profile;
+pub mod remediation;
 pub mod scorer;
 pub mod tokenizer;
 pub mod types;
 
 pub use error::{Result, ScrateeError};
+pub use filter::{FilterConfig, NoiseFilter};
 pub use matchers::Matchers;
 pub use profile::Profile;
+pub use remediation::{RemediationHint, collect_remediations, lookup_remediation};
 pub use tokenizer::tokenize;
 pub use types::{ExtractedTerm, ExtractionResult, Span, TermKind, Token, TokenContext};
 
@@ -38,17 +42,20 @@ use scorer::Occurrence;
 /// Version of the extraction engine, reported in every `ExtractionResult`.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// A reusable extractor: a validated profile plus compiled matchers.
+/// A reusable extractor: a validated profile, compiled matchers, and noise
+/// filter configuration.
 ///
 /// Construction is fallible; [`Extractor::extract`] is not.
 #[derive(Debug, Clone)]
 pub struct Extractor {
     profile: Profile,
     matchers: Matchers,
+    filter_config: FilterConfig,
 }
 
 impl Extractor {
-    /// Builds an extractor for `profile`, validating and normalizing it.
+    /// Builds an extractor for `profile`, validating and normalizing it, with
+    /// [`FilterConfig::default()`].
     ///
     /// # Errors
     ///
@@ -57,7 +64,21 @@ impl Extractor {
         Ok(Self {
             profile: profile.into_normalized()?,
             matchers: Matchers::new()?,
+            filter_config: FilterConfig::default(),
         })
+    }
+
+    /// Returns a copy of this extractor using `filter_config`.
+    #[must_use]
+    pub const fn with_filter_config(mut self, filter_config: FilterConfig) -> Self {
+        self.filter_config = filter_config;
+        self
+    }
+
+    /// The noise-filter configuration this extractor uses.
+    #[must_use]
+    pub const fn filter_config(&self) -> &FilterConfig {
+        &self.filter_config
     }
 
     /// Builds an extractor for the embedded `default-tech` profile.
@@ -84,16 +105,20 @@ impl Extractor {
         &self.profile
     }
 
-    /// Tokenizes, classifies, scores and ranks the terms in `input`.
+    /// Tokenizes, classifies, filters, scores and ranks the terms in `input`.
     #[must_use]
     pub fn extract(&self, input: &str) -> ExtractionResult {
-        let occurrences: Vec<Occurrence<'_>> = tokenize(input)
-            .into_iter()
-            .filter_map(|token| {
-                let kind = self.matchers.classify(token.text, &self.profile)?;
-                Some(Occurrence { token, kind })
-            })
-            .collect();
+        self.extract_with_filter(input, &self.filter_config)
+    }
+
+    /// Tokenizes, classifies, filters with `filter_config`, scores and ranks
+    /// the terms in `input`.
+    #[must_use]
+    pub fn extract_with_filter(&self, input: &str, filter_config: &FilterConfig) -> ExtractionResult {
+        let tokens = tokenize(input);
+        let occurrences: Vec<Occurrence<'_>> =
+            self.matchers
+                .scan(input, &tokens, &self.profile, filter_config);
 
         let terms = scorer::score(&occurrences, &self.profile);
         let metadata_tags = scorer::metadata_tags(&terms);
@@ -224,6 +249,66 @@ mod tests {
                 .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
             usize::try_from(self.0 >> 33).unwrap_or(0)
+        }
+    }
+
+    #[test]
+    fn phase1_universal_taxonomy_noise_filtering_and_utf8_spans() {
+        let input = "Café → 🚀 pod/payment-worker-7f9b8c6d5-x9k2p hit OOMKilled (exitCode=137) \
+                     and RUSTSEC-2024-0384 (OSV-2023-1234); SQLSTATE 23505 on connection pool \
+                     via HTTP/2.0 502 and TLSv1.3; cargo build --release -Xmx4g @org/pkg \
+                     net.ipv4.tcp_keepalive_time psycopg2.errors.UniqueViolation fsync \
+                     WAL segment No space left on device. \
+                     Noise: 2026-12-24T20:14:02.418Z 1.4ms 45.2MB 99.9% \
+                     550e8400-e29b-41d4-a716-446655440000 0x55a9c8f1b240 192.168.1.44 \
+                     INFO GET /healthz 200 OK eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+        let r = extractor().extract(input);
+        let names: Vec<&str> = r.terms.iter().map(|t| t.term.as_str()).collect();
+        for want in [
+            "payment-worker",
+            "OOMKilled",
+            "exitCode=137",
+            "RUSTSEC-2024-0384",
+            "OSV-2023-1234",
+            "SQLSTATE 23505",
+            "connection pool",
+            "HTTP/2.0",
+            "502",
+            "TLSv1.3",
+            "--release",
+            "-Xmx4g",
+            "@org/pkg",
+            "net.ipv4.tcp_keepalive_time",
+            "psycopg2.errors.UniqueViolation",
+            "fsync",
+            "WAL segment",
+            "No space left on device",
+        ] {
+            assert!(names.contains(&want), "{want:?} missing from {names:?}");
+        }
+        for absent in [
+            "2026-12-24T20:14:02.418Z",
+            "1.4ms",
+            "45.2MB",
+            "99.9%",
+            "550e8400-e29b-41d4-a716-446655440000",
+            "7f9b8c6d5-x9k2p",
+            "0x55a9c8f1b240",
+            "192.168.1.44",
+            "INFO",
+            "GET",
+            "/healthz",
+            "200",
+            "OK",
+        ] {
+            assert!(!names.contains(&absent), "{absent:?} leaked into {names:?}");
+        }
+        for t in &r.terms {
+            assert!((0.0..=1.0).contains(&t.signal_score), "{t:?}");
+            assert!(t.signal_score > 0.0, "{t:?}");
+            for s in &t.spans {
+                assert_eq!(s.slice(input), Some(t.term.as_str()), "span drift for {t:?}");
+            }
         }
     }
 

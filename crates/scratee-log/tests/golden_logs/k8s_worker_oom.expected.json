@@ -1,0 +1,23 @@
+{
+  "expected_extracted": [
+    "payment-worker",
+    "ingestor-api",
+    "ledger-sync",
+    "OOMKilled",
+    "exitCode=137",
+    "CrashLoopBackOff",
+    "ImagePullBackOff",
+    "DEADLINE_EXCEEDED"
+  ],
+  "expected_ignored": [
+    "2026-12-24T20:18:11.004129Z",
+    "stderr",
+    "Warning",
+    "Normal",
+    "7f9b8c6d5-x9k2p",
+    "5c4d3b2a1-m4n8q",
+    "8c4d2e1f-9a0b-4c3d-8e7f-1a2b3c4d5e6f",
+    "9f8e7d6c5b4a3210fedcba98765432109f8e7d6c5b4a3210fedcba9876543210",
+    "10.96.0.1:443"
+  ]
+}

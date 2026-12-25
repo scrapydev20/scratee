@@ -30,3 +30,6 @@ lopdf = { workspace = true, features = ["wasm_js"] }
 
 [dev-dependencies]
 scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

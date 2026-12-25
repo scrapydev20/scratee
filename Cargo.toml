@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -23,9 +23,9 @@ homepage = "https://scratee.scrapydev20.com"
 # Internal crates. `version` sits next to `path` so `cargo publish` can
 # rewrite each one to a crates.io dependency. Bump it with the workspace
 # version above.
-scratee-core = { version = "0.2.0", path = "crates/scratee-core" }
-scratee-log = { version = "0.2.0", path = "crates/scratee-log" }
-scratee-pdf = { version = "0.2.0", path = "crates/scratee-pdf" }
+scratee-core = { version = "0.2.1", path = "crates/scratee-core" }
+scratee-log = { version = "0.2.1", path = "crates/scratee-log" }
+scratee-pdf = { version = "0.2.1", path = "crates/scratee-pdf" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

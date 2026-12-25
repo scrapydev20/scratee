@@ -38,6 +38,7 @@
 //! * Table colors follow `--color` (default `auto`: only on a terminal, and
 //!   never when `NO_COLOR` is set; `CLICOLOR_FORCE` forces them on).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -46,7 +47,10 @@ use std::process::ExitCode;
 use anstyle::{AnsiColor, Style};
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use scratee_core::{ExtractedTerm, Extractor, Profile, Span, TermKind};
+use scratee_core::{
+    ExtractedTerm, Extractor, FilterConfig, Profile, RemediationHint, Span, TermKind,
+    collect_remediations,
+};
 use scratee_log::{LogExtractionResult, LogOptions, LogTerm};
 use scratee_pdf::{PdfDocumentSummary, PdfPageResult};
 use serde::Serialize;
@@ -116,10 +120,23 @@ struct ExtractArgs {
     #[arg(long, alias = "top", value_name = "N")]
     top_k: Option<usize>,
 
+    /// Treat input file(s) as logs using `scratee-log` and the `logs` profile,
+    /// even if the extension is not `.log`.
+    #[arg(long)]
+    log: bool,
+
     /// For .log files, extract only failure lines (error/fatal severity, error, fatal, panic,
     /// exception, failed, crashed, timeout, ...) and the 3 lines on either side.
     #[arg(long)]
     focus_failures: bool,
+
+    /// Include deduplicated deterministic remediation hints in JSON and table output.
+    #[arg(long)]
+    fixes: bool,
+
+    /// Disable the built-in noise filter to inspect raw unfiltered tokens.
+    #[arg(long)]
+    no_noise_filter: bool,
 
     /// Output format: `auto` prints a table on a terminal and compact JSON when piped.
     #[arg(long, value_enum, default_value_t = Format::Auto, value_name = "FORMAT")]
@@ -175,6 +192,9 @@ struct Document {
     resolved_profile: String,
     #[serde(flatten)]
     content: Content,
+    /// Deduplicated remediation hints when `--fixes` is enabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remediations: Option<BTreeMap<String, RemediationHint>>,
 }
 
 /// One term as serialized: like `ExtractedTerm` / `LogTerm`, with `spans`
@@ -374,6 +394,8 @@ struct JsonlLine<'a> {
     path: &'a str,
     #[serde(flatten)]
     content: &'a Content,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remediations: Option<&'a BTreeMap<String, RemediationHint>>,
 }
 
 /// The extractors for one run.
@@ -395,7 +417,9 @@ struct SourceFile {
 #[derive(Debug, Clone, Copy)]
 struct Options {
     top_k: Option<usize>,
+    force_log: bool,
     focus_failures: bool,
+    include_fixes: bool,
     /// Cap on serialized `spans`/`lines` per term; `None` keeps them all.
     max_spans: Option<usize>,
 }
@@ -451,11 +475,18 @@ fn run(cli: Cli) -> Result<()> {
         stdout_sink(&args, io::stdout().is_terminal())?
     };
 
-    let extractors = load_extractors(args.profile.as_deref())?;
+    let filter_config = if args.no_noise_filter {
+        FilterConfig::disabled()
+    } else {
+        FilterConfig::default()
+    };
+    let extractors = load_extractors(args.profile.as_deref(), filter_config)?;
     let files = collect_files(&args.path)?;
     let options = Options {
         top_k: args.top_k,
+        force_log: args.log,
         focus_failures: args.focus_failures,
+        include_fixes: args.fixes,
         max_spans: (!args.all_spans).then_some(args.max_spans),
     };
     let default_profile = extractors.documents.profile().name.as_str();
@@ -516,6 +547,7 @@ fn write_json<W: Write>(
                 profile: &document.resolved_profile,
                 path: &document.path,
                 content: &document.content,
+                remediations: document.remediations.as_ref(),
             };
             serde_json::to_writer(&mut *out, &line)?;
             out.write_all(b"\n")?;
@@ -579,25 +611,18 @@ fn top_level_profile<'a>(documents: &'a [Document], default: &'a str) -> &'a str
 /// Plain foreground color per kind; no backgrounds.
 const fn kind_style(kind: TermKind) -> Style {
     let color = match kind {
-        TermKind::CveId | TermKind::ErrorCode => AnsiColor::Red,
-        TermKind::StandardId => AnsiColor::Magenta,
-        TermKind::FunctionSymbol => AnsiColor::Blue,
-        TermKind::Identifier => AnsiColor::Cyan,
-        TermKind::Acronym => AnsiColor::Green,
+        TermKind::CveId | TermKind::ErrorCode | TermKind::InfraState => AnsiColor::Red,
+        TermKind::StandardId | TermKind::Protocol => AnsiColor::Magenta,
+        TermKind::FunctionSymbol | TermKind::ConfigKey => AnsiColor::Blue,
+        TermKind::Identifier | TermKind::CliFlag => AnsiColor::Cyan,
+        TermKind::Acronym | TermKind::TechnicalPhrase => AnsiColor::Green,
     };
     Style::new().fg_color(Some(anstyle::Color::Ansi(color)))
 }
 
 /// The `kind` as it appears in JSON (`error_code`, `cve_id`, …).
 const fn kind_name(kind: TermKind) -> &'static str {
-    match kind {
-        TermKind::CveId => "cve_id",
-        TermKind::StandardId => "standard_id",
-        TermKind::ErrorCode => "error_code",
-        TermKind::FunctionSymbol => "function_symbol",
-        TermKind::Identifier => "identifier",
-        TermKind::Acronym => "acronym",
-    }
+    kind.as_str()
 }
 
 /// Writes a compact, aligned table per document: a summary line, a dimmed
@@ -685,6 +710,18 @@ fn write_table<W: Write>(
                 total - shown
             )?;
         }
+        if let Some(remediations) = document.remediations.as_ref().filter(|m| !m.is_empty()) {
+            writeln!(out)?;
+            writeln!(out, "{bold}Suggested Fixes{bold:#}")?;
+            for (term, hint) in remediations {
+                writeln!(out, "  {bold}{term}{bold:#}")?;
+                writeln!(out, "    Cause:  {}", hint.cause)?;
+                writeln!(out, "    Fix:    {}", hint.fix)?;
+                if let Some(cmd) = hint.verify_cmd {
+                    writeln!(out, "    Verify: {cmd}")?;
+                }
+            }
+        }
     }
     writeln!(out)?;
     writeln!(
@@ -732,14 +769,14 @@ fn human_bytes(bytes: usize) -> String {
 
 /// Builds the extractors: `--profile` for every file, or the embedded
 /// `default-tech` for documents and `logs` for `.log` files.
-fn load_extractors(profile: Option<&str>) -> Result<Extractors> {
+fn load_extractors(profile: Option<&str>, filter_config: FilterConfig) -> Result<Extractors> {
     let Some(profile) = profile else {
         return Ok(Extractors {
-            documents: Extractor::default_tech()?,
-            logs: Extractor::logs()?,
+            documents: Extractor::default_tech()?.with_filter_config(filter_config),
+            logs: Extractor::logs()?.with_filter_config(filter_config),
         });
     };
-    let extractor = Extractor::new(load_profile(profile)?)?;
+    let extractor = Extractor::new(load_profile(profile)?)?.with_filter_config(filter_config);
     Ok(Extractors {
         documents: extractor.clone(),
         logs: extractor,
@@ -851,23 +888,36 @@ fn extract_file(extractors: &Extractors, file: &SourceFile, options: Options) ->
     let extractor = &extractors.documents;
     let top_k = options.top_k;
     let cap = options.max_spans;
-    if is_log(&file.fs_path) {
+    if options.force_log || is_log(&file.fs_path) {
         let log_options = LogOptions {
             focus_failures: options.focus_failures,
             top_k,
         };
         let result = scratee_log::extract_log_file(&extractors.logs, &file.fs_path, log_options)
             .with_context(|| format!("cannot extract {}", file.display))?;
+        let remediations = options.include_fixes.then(|| {
+            collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
+        });
         return Ok(Document {
             path: file.display.clone(),
             profile: None,
             resolved_profile: result.profile.clone(),
             content: Content::log(result, cap),
+            remediations,
         });
     }
     if is_pdf(&file.fs_path) {
         let result = scratee_pdf::extract_pdf_file(&file.fs_path, extractor, top_k)
             .with_context(|| format!("cannot extract {}", file.display))?;
+        let remediations = options.include_fixes.then(|| {
+            collect_remediations(
+                result
+                    .summary
+                    .terms
+                    .iter()
+                    .map(|t| (t.term.as_str(), t.kind)),
+            )
+        });
         return Ok(Document {
             path: file.display.clone(),
             profile: None,
@@ -881,6 +931,7 @@ fn extract_file(extractors: &Extractors, file: &SourceFile, options: Options) ->
                     .map(|p| PageOut::new(p, cap))
                     .collect(),
             },
+            remediations,
         });
     }
 
@@ -891,6 +942,9 @@ fn extract_file(extractors: &Extractors, file: &SourceFile, options: Options) ->
         result.terms.truncate(k);
         result.metadata_tags = scratee_core::scorer::metadata_tags(&result.terms);
     }
+    let remediations = options.include_fixes.then(|| {
+        collect_remediations(result.terms.iter().map(|t| (t.term.as_str(), t.kind)))
+    });
     Ok(Document {
         path: file.display.clone(),
         profile: None,
@@ -905,6 +959,7 @@ fn extract_file(extractors: &Extractors, file: &SourceFile, options: Options) ->
                 .collect(),
             metadata_tags: result.metadata_tags,
         },
+        remediations,
     })
 }
 

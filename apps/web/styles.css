@@ -446,11 +446,11 @@ kbd {
   font: 600 .7rem/1.5 var(--mono); border: 1px solid currentColor;
 }
 .kind-cve_id { color: var(--k-cve); background: rgba(34, 211, 238, .08); }
-.kind-standard_id { color: var(--k-standard); background: rgba(56, 189, 248, .10); }
-.kind-error_code { color: var(--k-error); background: rgba(248, 113, 113, .08); }
-.kind-function_symbol { color: var(--k-fn); background: rgba(167, 139, 250, .08); }
-.kind-identifier { color: var(--k-ident); background: rgba(16, 185, 129, .08); }
-.kind-acronym { color: var(--k-acronym); background: rgba(251, 191, 36, .08); }
+.kind-standard_id, .kind-protocol { color: var(--k-standard); background: rgba(56, 189, 248, .10); }
+.kind-error_code, .kind-infra_state { color: var(--k-error); background: rgba(248, 113, 113, .08); }
+.kind-function_symbol, .kind-config_key { color: var(--k-fn); background: rgba(167, 139, 250, .08); }
+.kind-identifier, .kind-cli_flag { color: var(--k-ident); background: rgba(16, 185, 129, .08); }
+.kind-acronym, .kind-technical_phrase { color: var(--k-acronym); background: rgba(251, 191, 36, .08); }
 
 .tags { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; padding: 14px; border-top: 1px solid var(--line); }
 .tags-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
@@ -467,11 +467,11 @@ kbd {
 }
 .highlighted mark { color: inherit; border-radius: 3px; padding: 1px 0; box-shadow: inset 0 -2px 0 currentColor; }
 .highlighted mark.k-cve_id { background: rgba(34, 211, 238, .16); color: #A5F3FC; }
-.highlighted mark.k-standard_id { background: rgba(56, 189, 248, .18); color: #BAE6FD; }
-.highlighted mark.k-error_code { background: rgba(248, 113, 113, .16); color: #FECACA; }
-.highlighted mark.k-function_symbol { background: rgba(167, 139, 250, .18); color: #DDD6FE; }
-.highlighted mark.k-identifier { background: rgba(16, 185, 129, .16); color: #A7F3D0; }
-.highlighted mark.k-acronym { background: rgba(251, 191, 36, .16); color: #FDE68A; }
+.highlighted mark.k-standard_id, .highlighted mark.k-protocol { background: rgba(56, 189, 248, .18); color: #BAE6FD; }
+.highlighted mark.k-error_code, .highlighted mark.k-infra_state { background: rgba(248, 113, 113, .16); color: #FECACA; }
+.highlighted mark.k-function_symbol, .highlighted mark.k-config_key { background: rgba(167, 139, 250, .18); color: #DDD6FE; }
+.highlighted mark.k-identifier, .highlighted mark.k-cli_flag { background: rgba(16, 185, 129, .16); color: #A7F3D0; }
+.highlighted mark.k-acronym, .highlighted mark.k-technical_phrase { background: rgba(251, 191, 36, .16); color: #FDE68A; }
 .highlight-note { padding: 10px 18px; margin: 0; font-size: .78rem; color: var(--text-2); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 
 .json {

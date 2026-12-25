@@ -92,6 +92,87 @@ impl Group<'_> {
     }
 }
 
+/// Deterministic intrinsic signal specificity score in `[0.0, 1.0]` based on
+/// [`TermKind`] and structural specificity of `term`.
+#[must_use]
+pub fn signal_score(term: &str, kind: TermKind) -> f64 {
+    let base: f64 = match kind {
+        TermKind::CveId => {
+            if term.starts_with("CVE-")
+                || term.starts_with("RUSTSEC-")
+                || term.starts_with("GHSA-")
+            {
+                1.00
+            } else {
+                0.96
+            }
+        }
+        TermKind::ErrorCode => {
+            if term.starts_with("ERR_")
+                || term.starts_with("ERROR_")
+                || term.starts_with("FATAL_")
+                || term.starts_with("ORA-")
+                || term.starts_with("PG::")
+                || term.starts_with("SQLSTATE")
+                || term.starts_with("SIG")
+            {
+                0.96
+            } else if term.ends_with("Exception") || term.ends_with("Error") {
+                0.94
+            } else {
+                0.92
+            }
+        }
+        TermKind::InfraState => 0.92,
+        TermKind::StandardId => 0.90,
+        TermKind::Protocol => {
+            if term.bytes().any(|b| b.is_ascii_digit()) {
+                0.88
+            } else {
+                0.84
+            }
+        }
+        TermKind::FunctionSymbol => {
+            let depth = term.matches("::").count() + term.matches('.').count();
+            let call_bonus = if term.ends_with("()") { 0.02 } else { 0.0 };
+            (0.80 + (depth.min(4) as f64) * 0.02 + call_bonus).min(0.92)
+        }
+        TermKind::ConfigKey => {
+            let depth = term.matches('.').count() + usize::from(term.starts_with('@'));
+            (0.78 + (depth.min(4) as f64) * 0.02).min(0.88)
+        }
+        TermKind::TechnicalPhrase => {
+            let words = term.split_whitespace().count();
+            (0.78 + (words.saturating_sub(2).min(3) as f64) * 0.03).min(0.90)
+        }
+        TermKind::CliFlag => {
+            if term.starts_with("--") {
+                0.78
+            } else {
+                0.74
+            }
+        }
+        TermKind::Identifier => {
+            if term.contains('_') && term.bytes().all(|b| !b.is_ascii_lowercase()) {
+                0.74
+            } else if term.contains('_') || term.contains('-') {
+                0.70
+            } else {
+                0.68
+            }
+        }
+        TermKind::Acronym => {
+            if term.bytes().any(|b| b.is_ascii_digit()) {
+                0.64
+            } else {
+                0.58
+            }
+        }
+    };
+    let scale = 10f64.powi(SCORE_DECIMALS);
+    ((base * scale).round() / scale).clamp(0.0, 1.0)
+}
+
 /// Aggregates occurrences into scored, ranked terms.
 #[must_use]
 pub fn score(occurrences: &[Occurrence<'_>], profile: &Profile) -> Vec<ExtractedTerm> {
@@ -112,11 +193,14 @@ pub fn score(occurrences: &[Occurrence<'_>], profile: &Profile) -> Vec<Extracted
             group.spans.sort_unstable();
             let count = group.spans.len();
             let raw = raw_score(profile.kind_weight(kind), count, group.max_boost);
+            let display = group.display_term();
+            let sig = signal_score(&display, kind);
             ExtractedTerm {
-                term: group.display_term(),
+                term: display,
                 normalized,
                 kind,
                 score: normalize(raw, profile.scoring.saturation_k),
+                signal_score: sig,
                 count,
                 spans: group.spans,
             }
@@ -177,6 +261,7 @@ mod tests {
             normalized: name.to_ascii_lowercase(),
             kind,
             score,
+            signal_score: signal_score(name, kind),
             count: 1,
             spans: Vec::new(),
         }

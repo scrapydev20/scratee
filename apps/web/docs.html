@@ -59,7 +59,7 @@
   </aside>
 
   <main class="docs-body" id="docs-main">
-    <p class="eyebrow">Docs · v0.2.0</p>
+    <p class="eyebrow">Docs · v0.2.1</p>
     <h1 class="gradient-text">SCRATEE reference</h1>
     <p class="section-lede">
       SCRATEE (Scrappy Composable Rust Automatic Term Extraction Engine) extracts exact technical identifiers
@@ -92,7 +92,7 @@ irm https://scratee.scrapydev20.com/install.ps1 | iex</code></pre>
         <table class="docs-table">
           <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
           <tbody>
-            <tr><td><code>SCRATEE_VERSION</code></td><td>Release tag to install, such as <code>v0.2.0</code>. Default: the latest release.</td></tr>
+            <tr><td><code>SCRATEE_VERSION</code></td><td>Release tag to install, such as <code>v0.2.1</code>. Default: the latest release.</td></tr>
             <tr><td><code>SCRATEE_INSTALL_DIR</code></td><td>Install directory. Default: <code>~/.local/bin</code>, or <code>%LOCALAPPDATA%\scratee\bin</code> on Windows.</td></tr>
           </tbody>
         </table>
@@ -143,7 +143,7 @@ scratee extract whitepaper.pdf --top-k 25 --pretty
 <span class="c"># A docs tree for a RAG ingestion job</span>
 scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
       <p>On a terminal the default output is a compact table, with no borders or full-screen UI (for an interactive view with highlighted source context, see <a href="#tui"><code>scratee-tui</code></a>):</p>
-<pre class="code mono"><code>scratee 0.2.0 · Android_2k.log · logs · 89 of 2000 lines · 5 terms
+<pre class="code mono"><code>scratee 0.2.1 · Android_2k.log · logs · 89 of 2000 lines · 5 terms
 
 #  term                     kind        score  count
 1  AndroidRuntimeException  error_code  0.808      3
@@ -217,7 +217,7 @@ scratee-tui whitepaper.pdf --top-k 50</code></pre>
       <h2 id="h-output">Output</h2>
       <p>JSON output (piped, <code>--json</code>, <code>--pretty</code> or <code>-o</code>) is one report. Each entry in <code>documents</code> depends on the file type. For <code>scratee extract fixtures/sample-doc.md --top-k 3 --pretty</code>, trimmed to the third term:</p>
 <pre class="code mono"><code>{
-  "engine_version": "0.2.0",
+  "engine_version": "0.2.1",
   "profile": "default-tech",
   "files_processed": 1,
   "documents": [
@@ -365,7 +365,7 @@ curl -s localhost:3000/v1/extract -H 'content-type: application/json' \
         <table class="docs-table">
           <thead><tr><th scope="col">Route</th><th scope="col">Request</th><th scope="col">Response</th><th scope="col">Body limit</th></tr></thead>
           <tbody>
-            <tr><td><code>GET /health</code></td><td>none</td><td><code>{"status":"ok","version":"0.2.0"}</code></td><td>none</td></tr>
+            <tr><td><code>GET /health</code></td><td>none</td><td><code>{"status":"ok","version":"0.2.1"}</code></td><td>none</td></tr>
             <tr><td><code>POST /v1/extract</code></td><td>JSON <code>{ "text", "top_k"? }</code></td><td>Extraction result (<code>default-tech</code>)</td><td>2 MiB</td></tr>
             <tr><td><code>POST /v1/extract/log</code></td><td>JSON <code>{ "text", "top_k"?, "focus_failures"? }</code></td><td>Log result (<code>logs</code>)</td><td>5 MiB</td></tr>
             <tr><td><code>POST /v1/extract/pdf?top_k=N</code></td><td>Raw bytes, <code>application/pdf</code> or <code>application/octet-stream</code></td><td>PDF result</td><td>10 MiB</td></tr>
@@ -395,7 +395,7 @@ extract(markdownText, 25);                 <span class="c">// extraction result,
 extract_log(ciLogText, 25, true);          <span class="c">// log result, logs profile, focus_failures on</span>
 normalize_log(ciLogText, true);            <span class="c">// the normalized text that extract_log's spans index</span>
 extract_pdf(new Uint8Array(buffer), 25);   <span class="c">// PDF result; throws on invalid or encrypted PDFs</span>
-version();                                 <span class="c">// "0.2.0"</span></code></pre>
+version();                                 <span class="c">// "0.2.1"</span></code></pre>
       <p>
         Pass <code>undefined</code> for <code>topK</code> to keep every term. Spans are UTF-8 byte offsets, not JavaScript
         string indexes: slice <code>new TextEncoder().encode(text)</code> and decode each piece, or characters such as

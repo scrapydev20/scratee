@@ -94,7 +94,7 @@ fn extract_single_file_matches_spec_schema() {
         sorted,
         vec!["documents", "engine_version", "files_processed", "profile"]
     );
-    assert_eq!(v["engine_version"], "0.2.0");
+    assert_eq!(v["engine_version"], "0.2.1");
     assert_eq!(v["profile"], "default-tech");
     assert_eq!(v["files_processed"], 1);
 
@@ -219,7 +219,7 @@ fn jsonl_emits_one_self_contained_object_per_document() {
     assert_eq!(lines.len(), 2);
     for (line, name, term) in [(lines[0], "one.md", "RAG"), (lines[1], "two.md", "E0382")] {
         let v: Value = serde_json::from_str(line).unwrap_or_default();
-        assert_eq!(v["engine_version"], "0.2.0");
+        assert_eq!(v["engine_version"], "0.2.1");
         assert_eq!(v["profile"], "default-tech");
         assert!(v["path"].as_str().unwrap_or_default().ends_with(name));
         assert_eq!(v["terms"][0]["term"], term);
@@ -465,7 +465,7 @@ fn pdf_top_k_and_jsonl() {
         .collect();
     assert_eq!(lines.len(), 2);
     let pdf_line = &lines[0];
-    assert_eq!(pdf_line["engine_version"], "0.2.0");
+    assert_eq!(pdf_line["engine_version"], "0.2.1");
     assert_eq!(pdf_line["profile"], "default-tech");
     assert_eq!(pdf_line["format"], "pdf");
     assert_eq!(pdf_line["terms"].as_array().map(Vec::len), Some(1));
@@ -942,7 +942,7 @@ fn table_format_is_aligned_and_plain_when_piped() {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(
         lines[0],
-        "scratee 0.2.0 · fixtures/sample-doc.md · default-tech · 24 lines · 3 terms"
+        "scratee 0.2.1 · fixtures/sample-doc.md · default-tech · 24 lines · 3 terms"
     );
     assert_eq!(lines[1], "");
     assert!(lines[2].starts_with("#  term"), "{text}");
@@ -1033,6 +1033,74 @@ fn table_handles_logs_pdfs_and_empty_directories() {
     assert!(out.status.success());
     assert_eq!(
         stdout(&out).trim_end(),
-        "scratee 0.2.0 · default-tech · no files"
+        "scratee 0.2.1 · default-tech · no files"
+    );
+}
+
+#[test]
+fn fixes_flag_emits_deduplicated_remediations_in_json_and_table() {
+    let dir = scratch("cli-fixes");
+    let log_file = dir.join("out.txt");
+    write(
+        &log_file,
+        b"2026-12-24T20:14:01Z ERROR pod OOMKilled\n2026-12-24T20:14:02Z ERROR pod OOMKilled\n2026-12-24T20:14:03Z ERROR ECONNRESET\n",
+    );
+    // `--log` forces log mode on `.txt`, `--fixes` attaches remediations.
+    let v = json(&scratee(&[
+        "extract",
+        arg(&log_file),
+        "--log",
+        "--fixes",
+        "--format",
+        "json",
+    ]));
+    let doc = &v["documents"][0];
+    assert_eq!(doc["format"], "log");
+    let rem = doc["remediations"].as_object();
+    assert!(
+        rem.is_some_and(|m| m.contains_key("OOMKilled") && m.contains_key("ECONNRESET")),
+        "{v}"
+    );
+
+    // Table output includes Suggested Fixes section.
+    let table = stdout(&scratee(&[
+        "extract",
+        arg(&log_file),
+        "--log",
+        "--fixes",
+        "--format",
+        "table",
+    ]));
+    assert!(table.contains("Suggested Fixes"), "{table}");
+    assert!(table.contains("OOMKilled"), "{table}");
+    assert!(table.contains("Cause:"), "{table}");
+    assert!(table.contains("Fix:"), "{table}");
+}
+
+#[test]
+fn no_noise_filter_flag_exposes_raw_tokens() {
+    let dir = scratch("cli-no-noise-filter");
+    let md_file = dir.join("raw.md");
+    write(&md_file, b"GET /healthz\n");
+
+    let filtered = json(&scratee(&["extract", arg(&md_file), "--json"]));
+    assert_eq!(
+        filtered["documents"][0]["terms"].as_array().map(Vec::len),
+        Some(0)
+    );
+
+    let unfiltered = json(&scratee(&[
+        "extract",
+        arg(&md_file),
+        "--no-noise-filter",
+        "--json",
+    ]));
+    let terms = unfiltered["documents"][0]["terms"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        terms.iter().any(|t| t["term"] == "GET"),
+        "expected GET when --no-noise-filter is set: {unfiltered}"
     );
 }

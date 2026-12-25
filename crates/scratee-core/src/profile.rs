@@ -155,6 +155,26 @@ const fn default_standard_id_weight() -> f64 {
     0.97
 }
 
+const fn default_infra_state_weight() -> f64 {
+    0.93
+}
+
+const fn default_protocol_weight() -> f64 {
+    0.91
+}
+
+const fn default_config_key_weight() -> f64 {
+    0.85
+}
+
+const fn default_cli_flag_weight() -> f64 {
+    0.82
+}
+
+const fn default_technical_phrase_weight() -> f64 {
+    0.78
+}
+
 /// Base weight per term kind.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -166,12 +186,27 @@ pub struct KindWeights {
     pub standard_id: f64,
     /// Weight for `ErrorCode`.
     pub error_code: f64,
+    /// Weight for `InfraState`.
+    #[serde(default = "default_infra_state_weight")]
+    pub infra_state: f64,
+    /// Weight for `Protocol`.
+    #[serde(default = "default_protocol_weight")]
+    pub protocol: f64,
     /// Weight for `FunctionSymbol`.
     pub function_symbol: f64,
+    /// Weight for `ConfigKey`.
+    #[serde(default = "default_config_key_weight")]
+    pub config_key: f64,
+    /// Weight for `CliFlag`.
+    #[serde(default = "default_cli_flag_weight")]
+    pub cli_flag: f64,
     /// Weight for `Identifier`.
     pub identifier: f64,
     /// Weight for `Acronym`.
     pub acronym: f64,
+    /// Weight for `TechnicalPhrase`.
+    #[serde(default = "default_technical_phrase_weight")]
+    pub technical_phrase: f64,
 }
 
 /// Multiplier per Markdown context.
@@ -278,9 +313,14 @@ impl Profile {
             ("kind_weights.cve_id", w.cve_id),
             ("kind_weights.standard_id", w.standard_id),
             ("kind_weights.error_code", w.error_code),
+            ("kind_weights.infra_state", w.infra_state),
+            ("kind_weights.protocol", w.protocol),
             ("kind_weights.function_symbol", w.function_symbol),
+            ("kind_weights.config_key", w.config_key),
+            ("kind_weights.cli_flag", w.cli_flag),
             ("kind_weights.identifier", w.identifier),
             ("kind_weights.acronym", w.acronym),
+            ("kind_weights.technical_phrase", w.technical_phrase),
             ("context_boosts.heading", b.heading),
             ("context_boosts.inline_code", b.inline_code),
             ("context_boosts.code_fence", b.code_fence),
@@ -332,9 +372,14 @@ impl Profile {
             TermKind::CveId => w.cve_id,
             TermKind::StandardId => w.standard_id,
             TermKind::ErrorCode => w.error_code,
+            TermKind::InfraState => w.infra_state,
+            TermKind::Protocol => w.protocol,
             TermKind::FunctionSymbol => w.function_symbol,
+            TermKind::ConfigKey => w.config_key,
+            TermKind::CliFlag => w.cli_flag,
             TermKind::Identifier => w.identifier,
             TermKind::Acronym => w.acronym,
+            TermKind::TechnicalPhrase => w.technical_phrase,
         }
     }
 

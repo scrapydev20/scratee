@@ -82,6 +82,13 @@ pub struct ExtractTextParams {
     #[schemars(description = ALL_SPANS_DESCRIPTION)]
     #[serde(default)]
     pub all_spans: Option<bool>,
+    /// Include a deduplicated `remediations` map of pre-verified fixes for
+    /// known errors and advisories. Defaults to `false` for prose/document text.
+    #[schemars(
+        description = "Optional. When true, attach a deduplicated `remediations` object mapping canonical error/advisory terms to pre-verified, ready-to-apply root cause, fix steps, and verify_cmd. Default false for prose/document text."
+    )]
+    #[serde(default)]
+    pub include_fixes: Option<bool>,
 }
 
 /// Schema description of the `all_spans` parameter.
@@ -117,6 +124,13 @@ pub struct ExtractFileParams {
     #[schemars(description = ALL_SPANS_DESCRIPTION)]
     #[serde(default)]
     pub all_spans: Option<bool>,
+    /// Include a deduplicated `remediations` map of pre-verified fixes.
+    /// Defaults to `true` for `.log` files and `false` for prose/document files.
+    #[schemars(
+        description = "Optional. Include a deduplicated `remediations` map of pre-verified, ready-to-apply fixes keyed by canonical term. Defaults to true for .log files and false for .md/.mdx/.txt/.pdf files."
+    )]
+    #[serde(default)]
+    pub include_fixes: Option<bool>,
 }
 
 /// `engine_info` result.
@@ -202,7 +216,7 @@ impl ScrateeMcp {
 impl ScrateeMcp {
     /// Extracts technical terms from inline text.
     #[tool(
-        description = "Extract ranked technical terms (CVE IDs, error codes, function symbols, identifiers, acronyms) from Markdown or plain text. Deterministic. Returns an ExtractionResult JSON object: { engine_version, profile, input_bytes, terms: [{ term, normalized, kind, score, count, spans: [{ start, end }], spans_truncated? }], metadata_tags }. Spans are UTF-8 byte offsets into the input text; each term lists its first 5 spans unless all_spans is true. Input is limited to 2 MiB."
+        description = "Extract ranked technical terms (CVE/RUSTSEC/GHSA advisories, error/exit/status codes, K8s infra states, protocols, function symbols, config keys, CLI flags, identifiers, acronyms, technical phrases) from Markdown or plain text. Deterministic. Returns an ExtractionResult JSON object: { engine_version, profile, input_bytes, terms, metadata_tags, remediations? }. When include_fixes is true, `remediations` contains pre-verified, deterministic, ready-to-apply fixes (cause, fix, verify_cmd) keyed once per canonical error/advisory term. Spans are UTF-8 byte offsets into the input text; each term lists its first 5 spans unless all_spans is true. Input is limited to 2 MiB."
     )]
     pub async fn extract_text(
         &self,
@@ -211,16 +225,17 @@ impl ScrateeMcp {
         check_size(params.text.len(), MAX_TEXT_BYTES)?;
         let extractor = Arc::clone(&self.extractor);
         let cap = span_cap(params.all_spans);
+        let include_fixes = params.include_fixes.unwrap_or(false);
         run_blocking(move || {
             let result = extract_core(&extractor, &params.text, params.top_k);
-            to_json(&CoreView::new(&result, cap))
+            to_json(&CoreView::with_fixes(&result, cap, include_fixes))
         })
         .await
     }
 
     /// Extracts technical terms from a local file.
     #[tool(
-        description = "Extract ranked technical terms from a local file. .md, .mdx and .txt files (UTF-8, at most 2 MiB) return an ExtractionResult JSON object with spans as UTF-8 byte offsets into the file's text. .pdf files (at most 10 MiB) return a PdfExtractionResult JSON object: { engine_version, profile, pages: [{ page_number, input_bytes, terms, metadata_tags }], summary: { total_pages, pages_with_text, input_bytes, is_likely_scanned, warnings, terms: [{ term, normalized, kind, score, count, pages }], metadata_tags } }, where page spans index each page's normalized text. Each term lists its first 5 spans (and lines) unless all_spans is true; count stays exact and capped terms have spans_truncated: true. .log files (CI/CD, build or platform logs, at most 5 MiB; ANSI colors and NDJSON lines are handled) use the logs profile and return a LogExtractionResult JSON object: { engine_version, profile, total_lines, processed_lines, json_lines_detected, ansi_stripped, input_bytes, normalized_bytes, terms: [{ term, normalized, kind, score, count, spans, lines }], metadata_tags }, where spans index the normalized log text and lines are 1-indexed lines of the file. Other extensions are rejected."
+        description = "Extract ranked technical terms from a local file (.md, .mdx, .txt, .pdf, or .log). .log files (CI/CD, build, K8s, Nginx, syslog, NDJSON, logfmt; ANSI colors handled, up to 5 MiB) use the logs profile and return a LogExtractionResult JSON object with a deduplicated `remediations` map enabled by default (override via include_fixes). `remediations` contains pre-verified, deterministic, ready-to-apply fixes (cause, fix, verify_cmd) keyed once per canonical term so calling agents can act directly without guessing. .md/.mdx/.txt files (up to 2 MiB) return ExtractionResult (include_fixes defaults to false), and .pdf files (up to 10 MiB) return PdfExtractionResult. Each term lists its first 5 spans (and lines) unless all_spans is true."
     )]
     pub async fn extract_file(
         &self,
@@ -238,6 +253,7 @@ impl ScrateeMcp {
                 Path::new(&params.path),
                 options,
                 span_cap(params.all_spans),
+                params.include_fixes,
             )
         })
         .await
@@ -266,9 +282,12 @@ impl ServerHandler for ScrateeMcp {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new(SERVER_NAME, VERSION))
             .with_instructions(
-                "SCRATEE technical-term extraction. Use extract_text for inline Markdown or \
-                 text, extract_file for local .md/.mdx/.txt/.pdf/.log files, and engine_info for \
-                 the engine version and supported file types. Results are deterministic JSON.",
+                "SCRATEE technical-term extraction and deterministic log triage. Use extract_text \
+                 for inline Markdown or text, extract_file for local .md/.mdx/.txt/.pdf/.log \
+                 files, and engine_info for the engine version and supported file types. For \
+                 .log files (and when include_fixes is true), the response includes a deduplicated \
+                 `remediations` map containing pre-verified, ready-to-apply fixes you can use \
+                 directly.",
             )
     }
 }
@@ -303,6 +322,7 @@ fn extract_file_blocking(
     path: &Path,
     options: scratee_log::LogOptions,
     cap: Option<usize>,
+    include_fixes: Option<bool>,
 ) -> Result<String, ErrorData> {
     let top_k = options.top_k;
     let Some(kind) = FileKind::from_path(path) else {
@@ -319,7 +339,11 @@ fn extract_file_blocking(
         FileKind::Text => {
             let text = String::from_utf8(bytes)
                 .map_err(|_| ErrorData::invalid_params("file is not valid UTF-8 text", None))?;
-            to_json(&CoreView::new(&extract_core(extractor, &text, top_k), cap))
+            to_json(&CoreView::with_fixes(
+                &extract_core(extractor, &text, top_k),
+                cap,
+                include_fixes.unwrap_or(false),
+            ))
         }
         FileKind::Pdf => {
             // `ScrateePdfError` messages never contain document text or paths.
@@ -337,7 +361,11 @@ fn extract_file_blocking(
             // `ScrateeLogError` messages never contain log text or paths.
             let result = scratee_log::extract_log_bytes(log_extractor, &bytes, options)
                 .map_err(|_| ErrorData::internal_error("extraction failed", None))?;
-            to_json(&LogView::new(&result, cap))
+            to_json(&LogView::with_fixes(
+                &result,
+                cap,
+                include_fixes.unwrap_or(true),
+            ))
         }
     }
 }
@@ -450,6 +478,7 @@ mod tests {
                 text: text.to_owned(),
                 top_k,
                 all_spans,
+                include_fixes: None,
             }))
             .await
     }
@@ -478,6 +507,7 @@ mod tests {
                 top_k,
                 focus_failures,
                 all_spans,
+                include_fixes: None,
             }))
             .await
     }
@@ -773,6 +803,63 @@ mod tests {
     /// `RAG` 8 times after multi-byte text, `TLS` once.
     fn repeated() -> String {
         format!("Café ☕ TLS {}", "RAG → ".repeat(8))
+    }
+
+    #[tokio::test]
+    async fn extract_file_log_deduplicates_remediations_and_respects_include_fixes() {
+        let dir = TempDir::new("log-remediations");
+        let noisy = "2026-12-24T20:14:01Z ERROR pod OOMKilled exitCode=137\n\
+                     2026-12-24T20:14:02Z ERROR pod OOMKilled exitCode=137\n\
+                     2026-12-24T20:14:03Z ERROR pod OOMKilled\n\
+                     2026-12-24T20:14:04Z ERROR upstream ECONNRESET\n\
+                     2026-12-24T20:14:05Z ERROR upstream ECONNRESET\n\
+                     2026-12-24T20:14:06Z ERROR advisory CVE-2024-3094\n\
+                     2026-12-24T20:14:07Z ERROR advisory CVE-2024-3094\n";
+        let path = dir.write("noisy.log", noisy.as_bytes());
+
+        // Default for .log files: include_fixes = true, deduplicated by canonical term.
+        let v: serde_json::Value = parse(&ok(file(&path, None).await));
+        let rem = v["remediations"].as_object();
+        let Some(rem) = rem else {
+            panic!("expected remediations map on .log response: {v}");
+        };
+        assert!(rem.contains_key("OOMKilled"), "{rem:?}");
+        assert!(rem.contains_key("ECONNRESET"), "{rem:?}");
+        assert!(rem.contains_key("CVE-2024-3094"), "{rem:?}");
+        assert!(rem["OOMKilled"]["cause"].is_string());
+        assert!(rem["OOMKilled"]["fix"].is_string());
+        // Deduplicated: repeated occurrences produce one map entry per term.
+        assert_eq!(rem.keys().filter(|k| k.as_str() == "OOMKilled").count(), 1);
+
+        // Explicit include_fixes = false omits remediations.
+        let off: serde_json::Value = parse(&ok(server()
+            .extract_file(Parameters(ExtractFileParams {
+                path: path.to_string_lossy().into_owned(),
+                top_k: None,
+                focus_failures: None,
+                all_spans: None,
+                include_fixes: Some(false),
+            }))
+            .await));
+        assert!(off.get("remediations").is_none(), "{off}");
+
+        // For extract_text, include_fixes defaults to false and can be opted in.
+        let prose_off: serde_json::Value = parse(&ok(text("Hit ECONNRESET", None).await));
+        assert!(prose_off.get("remediations").is_none(), "{prose_off}");
+        let prose_on: serde_json::Value = parse(&ok(server()
+            .extract_text(Parameters(ExtractTextParams {
+                text: "Hit ECONNRESET twice: ECONNRESET".to_owned(),
+                top_k: None,
+                all_spans: None,
+                include_fixes: Some(true),
+            }))
+            .await));
+        assert!(
+            prose_on["remediations"]
+                .as_object()
+                .is_some_and(|m| m.contains_key("ECONNRESET")),
+            "{prose_on}"
+        );
     }
 
     #[tokio::test]
