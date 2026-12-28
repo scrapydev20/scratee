@@ -72,3 +72,12 @@ opt-level = 3
 
 [profile.dev.package.lopdf]
 opt-level = 3
+
+# Size-optimized profile for `wasm-pack build --profile wasm-release`.
+# Leaves the native `release` profile untouched for CLI/benchmark speed.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

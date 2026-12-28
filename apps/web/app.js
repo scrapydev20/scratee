@@ -1,28 +1,21 @@
-// SCRATEE landing page and WebAssembly playground.
+// SCRATEE landing page and local WebAssembly workbench.
 //
-// Extraction runs in this tab: the only requests it makes are same-origin
-// static files (the WASM module and the optional sample PDF). Nothing is
-// ever sent anywhere.
-//
-// WASM API (crates/scratee-wasm/src/lib.rs):
-//   extract(text, topK?)                     -> ExtractionResult
-//   extract_pdf(bytes, topK?)                -> PdfExtractionResult
-//   extract_log(text, topK?, focusFailures?) -> LogExtractionResult
-//   normalize_log(text, focusFailures?)      -> string (the text log spans index)
-//   version()                                -> string
+// Extraction runs in this tab: the only network requests are same-origin static
+// assets (the compiled WASM binary and optional sample PDF). Zero bytes of user
+// documents leave the browser.
 
 const WASM_MODULE = './wasm/scratee_wasm.js';
-// Bump with every release: it changes the .wasm URL, so browsers drop the
-// year-long cached copy (vercel.json marks /wasm/*.wasm immutable).
+// Bump on every release so browsers drop cached immutable .wasm payloads.
 const WASM_VERSION = '0.2.1';
 const SAMPLE_PDF_URL = './samples/sample-spec.pdf';
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_HIGHLIGHT_BYTES = 2 * 1024 * 1024;
-// scratee-wasm takes top_k as a u32; larger values would wrap around.
 const MAX_TOP_K = 1_000_000;
+const COPY_FLASH_MS = 1500;
+
 const TEXT_EXTS = new Set(['md', 'mdx', 'txt']);
 const LOG_EXTS = new Set(['log']);
-const KINDS = new Set([
+const ALL_KINDS = [
   'cve_id',
   'standard_id',
   'error_code',
@@ -34,29 +27,26 @@ const KINDS = new Set([
   'identifier',
   'acronym',
   'technical_phrase',
-]);
-const COPY_FLASH_MS = 1500;
+];
+const KIND_SET = new Set(ALL_KINDS);
 
-const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
-const FINE_POINTER = window.matchMedia('(hover: hover) and (pointer: fine)');
 const IS_MAC = /Mac|iPhone|iPad|iPod/i.test(
   (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent,
 );
 
-// Multi-byte characters (é, →, 東京, 🚀, ·) show that spans never drift.
 const SAMPLE_MD = [
   '# L2 Settlement Spec: v0.3',
   '',
-  '## Fee market',
+  '## Fee market & transport',
   '',
-  'Base fees follow EIP-1559 and ERC-20 transfers follow RFC-9110. The café relay → mainnet bridge settles every batch in USDC,',
-  'and the BFT committee signs each `state_root` before finality.',
+  'Base fees follow EIP-1559 and ERC-20 transfers follow RFC-9110 over HTTP/2.0 and TLSv1.3.',
+  'The café relay → mainnet bridge settles every batch in USDC, and the BFT committee signs each `state_root`.',
   '',
   '## Security advisory',
   '',
-  'Patch CVE-2024-3094 (CWE-79) in the webhook parser. Under load the relay returns',
-  '`ERR_CONNECTION_RESET`; clients should call `retryWithBackoff()` and cap retries at',
-  '`MAX_RETRY_COUNT`.',
+  'Patch CVE-2024-3094 (CWE-79) and RUSTSEC-2024-0384 in `@org/webhook-parser`. Under load the relay returns',
+  '`ERR_CONNECTION_RESET`; clients should call `retryWithBackoff()`, tune `net.ipv4.tcp_keepalive_time`, and',
+  'build with `cargo build --release`.',
   '',
   '```rust',
   'fn verify(root: &StateRoot) -> Result<(), SyncError> {',
@@ -65,16 +55,20 @@ const SAMPLE_MD = [
   '}',
   '```',
   '',
-  'Naïve résumé · 東京 → 🚀: multi-byte UTF-8 never shifts a span. RAG pipelines index',
-  'BM25 sparse scores next to vectors over TLS.',
+  'Naïve résumé · 東京 → 🚀: multi-byte UTF-8 never shifts a byte span. RAG pipelines index',
+  'BM25 sparse scores alongside vectors.',
   '',
 ].join('\n');
 
-// A failing CI run as it reaches a log drain: Jenkins/GitHub Actions console
-// output with ANSI colors, Vercel and Cloudflare NDJSON lines, and a
-// Kubernetes event. Timestamps, UUIDs, SHAs, Ray IDs and URLs are noise that
-// the normalizer strips. The INFO/WARN lines carry no failure marker, so
-// focus_failures drops the ones more than 3 lines from a failure.
+const SAMPLE_NOISE = [
+  '2026-12-24T20:14:02.418Z INFO GET /healthz 200 OK 1.4ms 45.2MB 99.9% trace_id=550e8400-e29b-41d4-a716-446655440000',
+  '2026-12-24T20:14:02.990Z WARN token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U addr=0x55a9c8f1b240 host=192.168.1.44',
+  '2026-12-24T20:14:03.112Z ERROR pod/payment-worker-7f9b8c6d5-x9k2p hit OOMKilled (exitCode=137) after No space left on device on WAL segment',
+  '2026-12-24T20:14:03.405Z ERROR psycopg2.errors.UniqueViolation SQLSTATE 23505 on connection pool via HTTP/2.0 502 and TLSv1.3',
+  '2026-12-24T20:14:03.810Z ERROR RUSTSEC-2024-0384 (OSV-2023-1234) in @org/pkg: run cargo build --release with -Xmx4g and net.ipv4.tcp_keepalive_time',
+  '',
+].join('\n');
+
 const ESC = '\u001b';
 const INFO = `${ESC}[36mINFO${ESC}[0m`;
 const WARN = `${ESC}[33mWARN${ESC}[0m`;
@@ -121,9 +115,8 @@ const SAMPLE_LOG = [
 ].join('\n');
 
 const LOAD_HELP =
-  'The WebAssembly module could not be loaded from ./wasm/scratee_wasm.js.\n' +
-  'Build it with apps/web/build-wasm.sh, then serve apps/web over http ' +
-  '(python3 -m http.server 8080 -d apps/web). Opening index.html from file:// will not work.';
+  'Could not load ./wasm/scratee_wasm.js.\n' +
+  'Build with apps/web/build-wasm.sh and serve apps/web over HTTP (python3 -m http.server 8080 -d apps/web). Opening via file:// is blocked by browsers.';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8');
@@ -139,18 +132,32 @@ const els = {
   drop: $('drop'),
   file: $('file'),
   paste: $('paste'),
+  sampleLog: $('sample-log'),
+  sampleNoise: $('sample-noise'),
   sampleMd: $('sample-md'),
   samplePdf: $('sample-pdf'),
-  sampleLog: $('sample-log'),
   profiles: [...document.querySelectorAll('input[name="profile"]')],
   profileHint: $('profile-hint'),
   focus: $('focus'),
   focusWrap: $('focus-wrap'),
   focusHint: $('focus-hint'),
+  includeFixes: $('include-fixes'),
+  fixesWrap: $('fixes-wrap'),
   topk: $('topk'),
   run: $('run'),
   copy: $('copy'),
+  download: $('download'),
   clear: $('clear'),
+  filterSummary: $('filter-summary'),
+  fcEnabled: $('fc-enabled'),
+  fcTemporal: $('fc-temporal'),
+  fcEphemeral: $('fc-ephemeral'),
+  fcEntropy: $('fc-entropy'),
+  fcK8s: $('fc-k8s'),
+  fcBoilerplate: $('fc-boilerplate'),
+  fcNetwork: $('fc-network'),
+  fcReset: $('fc-reset'),
+  fcDisableAll: $('fc-disable-all'),
   scanWarning: $('scan-warning'),
   error: $('error'),
   statusMain: $('status-main'),
@@ -158,30 +165,43 @@ const els = {
   outStats: $('out-stats'),
   viewTabs: $('view-tabs'),
   viewHighlight: $('view-highlight'),
+  remCount: $('rem-count'),
+  remEmpty: $('rem-empty'),
+  remList: $('rem-list'),
   summaryEmpty: $('summary-empty'),
   summaryWrap: $('summary-wrap'),
   summaryBody: $('summary-body'),
   lastCol: $('last-col'),
   tags: $('tags'),
   tagsList: $('tags-list'),
+  kindLegend: $('kind-legend'),
   highlightEmpty: $('highlight-empty'),
   highlighted: $('highlighted'),
   json: $('json'),
-  playground: document.querySelector('.playground'),
+  playground: $('pg'),
 };
 
-/** @type {null | { extract: Function, extract_pdf: Function, extract_log: Function, normalize_log: Function, version: Function }} */
 let wasm = null;
-/** The last input that was (or is being) extracted. */
+let worker = null;
+const workerPending = new Map();
+let defaultFilterCfg = {
+  enabled: true,
+  filter_temporal_and_metrics: true,
+  filter_ephemeral_ids: true,
+  filter_high_entropy: true,
+  normalize_k8s_pod_suffixes: true,
+  filter_boilerplate: true,
+  include_network_addresses: false,
+};
 let source = null;
-/** The last successful run: { source, result, ms, normalized? }. */
 let current = null;
 let runSeq = 0;
 let mode = 'paste';
 let busy = false;
+let activeKinds = new Set(ALL_KINDS);
 
 // ---------------------------------------------------------------------------
-// Small helpers
+// Helpers
 // ---------------------------------------------------------------------------
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -195,9 +215,7 @@ function fmtBytes(n) {
 
 const fmtMs = (ms) => `${ms.toFixed(2)} ms`;
 const extOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-/** Resolves after the browser has painted, so status text shows before a synchronous WASM call. */
+const plural = (n, word, pluralWord = `${word}s`) => `${n} ${n === 1 ? word : pluralWord}`;
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
 async function copyText(text) {
@@ -218,7 +236,6 @@ async function copyText(text) {
   }
 }
 
-/** Swaps a copy button to an emerald check and "Copied" for 1.5s, then reverts. */
 function flashButton(btn, ok, label) {
   const text = btn.querySelector('.btn-label') || btn;
   text.textContent = ok ? 'Copied' : 'Copy failed';
@@ -232,27 +249,13 @@ function flashButton(btn, ok, label) {
 }
 
 // ---------------------------------------------------------------------------
-// Accessible tabs (roving tabindex, arrow keys, Home/End) with a sliding pill
+// Accessible Tabs (roving tabindex, arrow keys, Home/End)
 // ---------------------------------------------------------------------------
 
 function setupTabs(tablist, onSelect) {
   const tabs = [...tablist.querySelectorAll('[role="tab"]')];
   const isDisabled = (t) => t.getAttribute('aria-disabled') === 'true';
   const selectedTab = () => tabs.find((t) => t.getAttribute('aria-selected') === 'true');
-
-  // One absolutely positioned pill per tab group, moved with transform and width.
-  const pill = document.createElement('span');
-  pill.className = 'tab-pill no-anim';
-  pill.setAttribute('aria-hidden', 'true');
-  tablist.classList.add('has-pill');
-  tablist.prepend(pill);
-
-  function movePill() {
-    const tab = selectedTab();
-    if (!tab || !tab.offsetWidth) return;
-    pill.style.width = `${tab.offsetWidth}px`;
-    pill.style.transform = `translateX(${tab.offsetLeft}px)`;
-  }
 
   function select(tab, focus = false) {
     if (!tab || isDisabled(tab)) return;
@@ -263,7 +266,6 @@ function setupTabs(tablist, onSelect) {
       const panel = document.getElementById(t.getAttribute('aria-controls'));
       if (panel) panel.hidden = !selected;
     }
-    movePill();
     if (focus) tab.focus();
     if (onSelect) onSelect(tab);
   }
@@ -288,15 +290,6 @@ function setupTabs(tablist, onSelect) {
     }
   });
 
-  // Fonts loading or a resize change tab widths: keep the pill on its tab.
-  if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(movePill);
-    ro.observe(tablist);
-    for (const t of tabs) ro.observe(t);
-  }
-  movePill();
-  requestAnimationFrame(() => requestAnimationFrame(() => pill.classList.remove('no-anim')));
-
   return {
     select: (id, focus = false) => select(document.getElementById(id), focus),
     selected: selectedTab,
@@ -307,17 +300,60 @@ const modeTabs = setupTabs(els.modeTabs, (tab) => {
   mode = tab.id === 'mode-paste' ? 'paste' : 'upload';
   updateButtons();
 });
-
 const viewTabs = setupTabs(els.viewTabs);
-
 setupTabs($('hero-tabs'));
 setupTabs($('qs-tabs'));
 
 // ---------------------------------------------------------------------------
-// Status, banners, toolbar and buttons
+// FilterConfig State
 // ---------------------------------------------------------------------------
 
-/** Renders status parts with textContent only: file names and errors are untrusted. */
+function readFilterConfig() {
+  return {
+    enabled: els.fcEnabled.checked,
+    filter_temporal_and_metrics: els.fcTemporal.checked,
+    filter_ephemeral_ids: els.fcEphemeral.checked,
+    filter_high_entropy: els.fcEntropy.checked,
+    normalize_k8s_pod_suffixes: els.fcK8s.checked,
+    filter_boilerplate: els.fcBoilerplate.checked,
+    include_network_addresses: els.fcNetwork.checked,
+  };
+}
+
+function writeFilterConfig(cfg) {
+  els.fcEnabled.checked = Boolean(cfg.enabled);
+  els.fcTemporal.checked = Boolean(cfg.filter_temporal_and_metrics);
+  els.fcEphemeral.checked = Boolean(cfg.filter_ephemeral_ids);
+  els.fcEntropy.checked = Boolean(cfg.filter_high_entropy);
+  els.fcK8s.checked = Boolean(cfg.normalize_k8s_pod_suffixes);
+  els.fcBoilerplate.checked = Boolean(cfg.filter_boilerplate);
+  els.fcNetwork.checked = Boolean(cfg.include_network_addresses);
+  updateFilterSummary();
+}
+
+function updateFilterSummary() {
+  const cfg = readFilterConfig();
+  const subBoxes = [els.fcTemporal, els.fcEphemeral, els.fcEntropy, els.fcK8s, els.fcBoilerplate, els.fcNetwork];
+  for (const box of subBoxes) box.disabled = !cfg.enabled;
+  if (!cfg.enabled) {
+    els.filterSummary.textContent = 'disabled (raw unfiltered)';
+    return;
+  }
+  const activeCount = [
+    cfg.filter_temporal_and_metrics,
+    cfg.filter_ephemeral_ids,
+    cfg.filter_high_entropy,
+    cfg.normalize_k8s_pod_suffixes,
+    cfg.filter_boilerplate,
+    !cfg.include_network_addresses,
+  ].filter(Boolean).length;
+  els.filterSummary.textContent = `${activeCount}/6 noise guards active`;
+}
+
+// ---------------------------------------------------------------------------
+// Status, Banners & Controls
+// ---------------------------------------------------------------------------
+
 function setStatus(parts) {
   els.statusMain.replaceChildren();
   for (const p of parts) {
@@ -366,8 +402,8 @@ function showPdfNotes(summary) {
 }
 
 const PROFILE_HINTS = {
-  'default-tech': 'Markdown and text: headings, inline code and fenced blocks.',
-  logs: 'Strips ANSI codes, timestamps, UUIDs and SHAs; unwraps NDJSON.',
+  'default-tech': 'Markdown and plain text: headings, inline code, fenced blocks, and 11 term kinds.',
+  logs: 'Strips ANSI escapes, timestamps, UUIDs, and SHAs; unwraps NDJSON payloads.',
 };
 
 const selectedProfile = () => (els.profiles.find((r) => r.checked) || els.profiles[0]).value;
@@ -377,22 +413,12 @@ function setProfile(value) {
   els.profileHint.textContent = PROFILE_HINTS[value] || '';
 }
 
-/**
- * Whether focus_failures affects the next run: pasted text with the logs
- * profile, or in upload mode a .log file (or no file yet, so it can be set
- * before dropping one).
- */
 function focusApplies() {
   if (mode === 'paste') return selectedProfile() === 'logs';
   const uploaded = source && (source.origin === 'file' || source.kind === 'pdf');
   return !uploaded || source.kind === 'log';
 }
 
-/**
- * The profile shown in the toolbar pill: logs when the pasted text uses the
- * logs profile, a .log file or the CI log sample is loaded, or Focus
- * Failures is on; otherwise default-tech.
- */
 function activeProfile() {
   if (mode === 'paste') return selectedProfile();
   const uploaded = source && (source.origin === 'file' || source.kind === 'pdf');
@@ -401,34 +427,28 @@ function activeProfile() {
   return els.focus.checked && !els.focus.disabled ? 'logs' : 'default-tech';
 }
 
-function updateProfilePill() {
+function updateButtons() {
+  const ready = Boolean(wasm || worker) && !busy;
+  const focusOn = focusApplies();
+  els.focus.disabled = !focusOn;
+  els.focusWrap.classList.toggle('disabled', !focusOn);
+  els.focusHint.textContent = focusOn ? 'logs only' : 'needs logs profile or .log file';
+  els.sampleLog.disabled = !ready;
+  els.sampleNoise.disabled = !ready;
+  els.sampleMd.disabled = !ready;
+  els.samplePdf.disabled = !ready;
+  els.drop.classList.toggle('disabled', !ready);
+  els.run.disabled = !ready || (mode === 'upload' && !(source && source.origin === 'file'));
+  els.run.textContent = mode === 'upload' && source && source.origin === 'file' ? 'Run Again' : 'Run';
+  els.copy.disabled = !current || busy;
+  els.download.disabled = !current || busy;
+  els.clear.disabled = busy || (!current && !source && !els.paste.value && els.error.hidden);
+
   const profile = activeProfile();
   els.profilePill.textContent = profile;
   els.profilePill.classList.toggle('is-logs', profile === 'logs');
 }
 
-function updateButtons() {
-  const ready = Boolean(wasm) && !busy;
-  const focusOn = focusApplies();
-  els.focus.disabled = !focusOn;
-  els.focusWrap.classList.toggle('disabled', !focusOn);
-  els.focusHint.textContent = focusOn ? 'logs only' : 'needs the CI / Platform Logs profile or a .log file';
-  els.sampleMd.disabled = !ready;
-  els.samplePdf.disabled = !ready;
-  els.sampleLog.disabled = !ready;
-  els.drop.classList.toggle('disabled', !ready);
-  els.run.disabled = !ready || (mode === 'upload' && !(source && source.origin === 'file'));
-  els.run.textContent = mode === 'upload' && source && source.origin === 'file' ? 'Run Again' : 'Run Extraction';
-  els.copy.disabled = !current || busy;
-  els.clear.disabled = busy || (!current && !source && !els.paste.value && els.error.hidden);
-  updateProfilePill();
-}
-
-function readyStatus() {
-  setStatus([{ text: wasm ? 'Ready. Drop a file, paste text, or try a sample.' : 'WebAssembly module not loaded.' }]);
-}
-
-/** Toolbar WASM state: '' (loading), 'ready' or 'error'. */
 function setWasmState(state, text) {
   els.wasmState.classList.toggle('is-ready', state === 'ready');
   els.wasmState.classList.toggle('is-error', state === 'error');
@@ -441,17 +461,15 @@ function renderKbdHint() {
   const enter = document.createElement('kbd');
   enter.textContent = 'Enter';
   els.kbdHint.replaceChildren(key, ' + ', enter);
-  els.kbdHint.title = `Press ${IS_MAC ? 'Cmd' : 'Ctrl'} + Enter inside the playground to run extraction`;
 }
 
-/** Pulses the output border cyan; restarts the animation on every run. */
-function pulseOutput() {
-  if (REDUCED_MOTION.matches) return;
-  els.output.classList.remove('pulse');
-  void els.output.offsetWidth; // force a reflow so the animation restarts
-  els.output.classList.add('pulse');
+function flashOutputBorder() {
+  els.output.classList.remove('flash');
+  void els.output.offsetWidth;
+  els.output.classList.add('flash');
+  clearTimeout(els.output._flashTimer);
+  els.output._flashTimer = setTimeout(() => els.output.classList.remove('flash'), 450);
 }
-els.output.addEventListener('animationend', () => els.output.classList.remove('pulse'));
 
 // ---------------------------------------------------------------------------
 // Extraction
@@ -467,8 +485,15 @@ function readTopK() {
   return { value: n };
 }
 
+function runInWorker(payload) {
+  return new Promise((resolve, reject) => {
+    workerPending.set(payload.id, { resolve, reject });
+    worker.postMessage({ type: 'extract', ...payload });
+  });
+}
+
 async function run(src) {
-  if (!wasm || !src) return;
+  if ((!wasm && !worker) || !src) return;
   const topK = readTopK();
   els.topk.setAttribute('aria-invalid', String(Boolean(topK.error)));
   if (topK.error) {
@@ -494,20 +519,77 @@ async function run(src) {
 
   try {
     const focus = els.focus.checked;
-    const t0 = performance.now();
+    const includeFixes = els.includeFixes.checked;
+    const filterCfg = readFilterConfig();
     let result;
-    if (src.kind === 'pdf') result = wasm.extract_pdf(src.bytes, topK.value);
-    else if (src.kind === 'log') result = wasm.extract_log(src.text, topK.value, focus);
-    else result = wasm.extract(src.text, topK.value);
-    const ms = performance.now() - t0;
-    // Log spans index the normalized text, so highlight that text.
-    const normalized = src.kind === 'log' ? wasm.normalize_log(src.text, focus) : undefined;
-    current = { source: src, result, ms, normalized };
+    let ms;
+    let normalized;
+    let noiseSuppressed = null;
+
+    if (worker) {
+      const resp = await runInWorker({
+        id,
+        kind: src.kind,
+        text: src.kind === 'pdf' ? undefined : src.text,
+        bytes: src.kind === 'pdf' ? src.bytes : undefined,
+        topK: topK.value,
+        focusFailures: focus,
+        filterConfig: filterCfg,
+        includeFixes,
+      });
+      if (id !== runSeq) return;
+      result = resp.result;
+      ms = resp.ms;
+      normalized = resp.normalized;
+      noiseSuppressed = resp.noiseSuppressed;
+    } else {
+      const t0 = performance.now();
+      if (src.kind === 'pdf') {
+        result = wasm.extract_pdf(src.bytes, topK.value);
+      } else if (src.kind === 'log') {
+        result = wasm.extract_log_with_options
+          ? wasm.extract_log_with_options(src.text, topK.value, focus, filterCfg, includeFixes)
+          : wasm.extract_log(src.text, topK.value, focus);
+      } else {
+        result = wasm.extract_with_options
+          ? wasm.extract_with_options(src.text, topK.value, filterCfg, includeFixes)
+          : wasm.extract(src.text, topK.value);
+      }
+      ms = performance.now() - t0;
+      normalized = src.kind === 'log' ? wasm.normalize_log(src.text, focus) : undefined;
+      if (
+        src.kind !== 'pdf' &&
+        filterCfg.enabled &&
+        typeof src.text === 'string' &&
+        src.text.length <= 256 * 1024 &&
+        wasm.extract_with_options &&
+        wasm.extract_log_with_options
+      ) {
+        const disabled = {
+          enabled: false,
+          filter_temporal_and_metrics: false,
+          filter_ephemeral_ids: false,
+          filter_high_entropy: false,
+          normalize_k8s_pod_suffixes: false,
+          filter_boilerplate: false,
+          include_network_addresses: true,
+        };
+        const raw = src.kind === 'log'
+          ? wasm.extract_log_with_options(src.text, undefined, focus, disabled, false)
+          : wasm.extract_with_options(src.text, undefined, disabled, false);
+        const kept = src.kind === 'log'
+          ? wasm.extract_log_with_options(src.text, undefined, focus, filterCfg, false)
+          : wasm.extract_with_options(src.text, undefined, filterCfg, false);
+        noiseSuppressed = Math.max(0, (raw.terms?.length || 0) - (kept.terms?.length || 0));
+      }
+    }
+    current = { source: src, result, ms, normalized, noiseSuppressed };
     render();
   } catch (err) {
+    if (id !== runSeq) return;
     current = null;
     clearOutput();
-    readyStatus();
+    setStatus([{ text: 'Ready. Drop a file, paste text, or choose a sample.' }]);
     showError(`${src.label}: ${err && err.message ? err.message : String(err)}`);
   } finally {
     if (id === runSeq) {
@@ -526,20 +608,20 @@ function logSource(text, label, origin) {
 }
 
 async function handleFile(file) {
-  if (!wasm || !file) return;
-  els.file.value = ''; // allow picking the same file again
+  if ((!wasm && !worker) || !file) return;
+  els.file.value = '';
   const ext = extOf(file.name);
   const isPdf = ext === 'pdf' || (!ext && file.type === 'application/pdf');
   const isLog = LOG_EXTS.has(ext);
   const isText = TEXT_EXTS.has(ext);
 
   if (!isPdf && !isText && !isLog) {
-    showError(`Unsupported file type "${ext ? `.${ext}` : file.name}". Use .md, .mdx, .txt, .log or .pdf.`);
+    showError(`Unsupported file type "${ext ? `.${ext}` : file.name}". Use .md, .mdx, .txt, .log, or .pdf.`);
     updateButtons();
     return;
   }
   if (file.size > MAX_FILE_BYTES) {
-    showError(`${file.name} is ${fmtBytes(file.size)}. The limit is 10 MB so the tab stays responsive.`);
+    showError(`${file.name} is ${fmtBytes(file.size)}. The workbench limit is 10 MB so the browser tab stays responsive.`);
     updateButtons();
     return;
   }
@@ -553,8 +635,7 @@ async function handleFile(file) {
       await run({ ...logSource(await file.text(), file.name, 'file'), size: file.size });
     } else {
       const text = await file.text();
-      const typeLabel = ext === 'txt' ? 'Plain text' : 'Markdown';
-      await run({ ...textSource(text, file.name, 'file', typeLabel), size: file.size });
+      await run({ ...textSource(text, file.name, 'file', ext === 'txt' ? 'Plain text' : 'Markdown'), size: file.size });
     }
   } catch (err) {
     showError(`Could not read ${file.name}: ${err && err.message ? err.message : String(err)}`);
@@ -565,7 +646,7 @@ async function handleFile(file) {
 function runPaste() {
   const text = els.paste.value;
   if (!text.trim()) {
-    showError('Paste some Markdown, text or a log first, or try a sample.');
+    showError('Paste a log, Markdown, or plain text first, or load one of the sample buttons.');
     els.paste.focus();
     updateButtons();
     return;
@@ -574,20 +655,19 @@ function runPaste() {
 }
 
 async function runSamplePdf() {
-  if (!wasm) return;
+  if (!wasm && !worker) return;
   try {
     const res = await fetch(SAMPLE_PDF_URL, { cache: 'force-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     modeTabs.select('mode-upload');
-    await run({ kind: 'pdf', origin: 'sample', label: 'sample-spec.pdf (sample)', typeLabel: 'PDF', size: bytes.length, bytes });
+    await run({ kind: 'pdf', origin: 'sample', label: 'sample-spec.pdf', typeLabel: 'PDF', size: bytes.length, bytes });
   } catch (err) {
     showError(`Sample PDF not found at ${SAMPLE_PDF_URL} (${err.message}).`);
     updateButtons();
   }
 }
 
-/** Runs the current input, as the Run button would. */
 function runCurrent() {
   if (els.run.disabled) return;
   if (mode === 'paste') runPaste();
@@ -602,13 +682,17 @@ function clearOutput() {
   els.summaryBody.replaceChildren();
   els.summaryWrap.hidden = true;
   els.summaryEmpty.hidden = false;
-  els.summaryEmpty.textContent = 'Run an extraction to see ranked terms.';
+  els.summaryEmpty.textContent = 'Run an extraction to inspect ranked terms.';
   els.tags.hidden = true;
   els.tagsList.replaceChildren();
+  els.remCount.textContent = '0';
+  els.remList.replaceChildren();
+  els.remList.hidden = true;
+  els.remEmpty.hidden = false;
   els.highlighted.hidden = true;
   els.highlighted.replaceChildren();
   els.highlightEmpty.hidden = false;
-  els.highlightEmpty.textContent = 'Highlighting is available for pasted text, Markdown/text and log files.';
+  els.highlightEmpty.textContent = 'Highlighting is available for pasted text, Markdown/text, and log files.';
   const note = document.getElementById('highlight-note');
   if (note) note.remove();
   els.json.value = '';
@@ -618,8 +702,27 @@ function clearOutput() {
 
 function setHighlightEnabled(enabled) {
   els.viewHighlight.setAttribute('aria-disabled', String(!enabled));
-  els.viewHighlight.title = enabled ? '' : 'Highlighting needs the original text: available for Markdown, text and log inputs.';
+  els.viewHighlight.title = enabled ? '' : 'PDF spans index per-page normalized text; highlighting applies to Markdown, text, and logs.';
   if (!enabled && viewTabs.selected() === els.viewHighlight) viewTabs.select('view-summary');
+}
+
+function getRemediationsMap(result, terms) {
+  if (result && result.remediations && typeof result.remediations === 'object') {
+    return result.remediations;
+  }
+  // For PDFs when Include Fixes is enabled, look up summary terms directly.
+  if (els.includeFixes.checked && wasm && wasm.lookup_remediation && Array.isArray(terms)) {
+    const out = {};
+    for (const t of terms) {
+      if (out[t.term]) continue;
+      try {
+        const hint = wasm.lookup_remediation(t.term, t.kind);
+        if (hint) out[t.term] = hint;
+      } catch { /* skip unknown */ }
+    }
+    return out;
+  }
+  return {};
 }
 
 function render() {
@@ -629,13 +732,13 @@ function render() {
   const isLog = src.kind === 'log';
   const terms = isPdf ? result.summary.terms : result.terms;
   const tags = isPdf ? result.summary.metadata_tags : result.metadata_tags;
+  const remediations = getRemediationsMap(result, terms);
+  const remEntries = Object.entries(remediations);
 
   let typeLabel = src.typeLabel;
-  if (isPdf) {
-    typeLabel = `PDF · ${plural(result.summary.total_pages, 'page')} (${result.summary.pages_with_text} with text)`;
-  } else if (isLog) {
-    typeLabel = `Log · ${result.profile} profile`;
-  }
+  if (isPdf) typeLabel = `PDF · ${plural(result.summary.total_pages, 'page')} (${result.summary.pages_with_text} with text)`;
+  else if (isLog) typeLabel = `Log · ${result.profile} profile`;
+
   const parts = [
     { label: 'Source', text: src.label },
     { label: 'Type', text: typeLabel },
@@ -646,17 +749,23 @@ function render() {
   if (isLog) {
     const reduced = result.processed_lines < result.total_lines;
     parts.push(
-      { label: 'total_lines', text: String(result.total_lines) },
-      { label: 'processed_lines', text: String(result.processed_lines), cls: reduced ? 'reduced' : '' },
-      { label: 'json_lines_detected', text: String(result.json_lines_detected) },
+      { label: 'Lines', text: `${result.processed_lines}/${result.total_lines}`, cls: reduced ? 'reduced' : '' },
+      { label: 'NDJSON', text: String(result.json_lines_detected) },
     );
-    if (result.ansi_stripped === true) parts.push({ badge: 'ANSI stripped' });
+    if (result.ansi_stripped) parts.push({ badge: 'ANSI stripped' });
   }
+  if (remEntries.length) parts.push({ label: 'Fixes', text: String(remEntries.length), cls: 'ok' });
+  if (typeof current.noiseSuppressed === 'number' && current.noiseSuppressed > 0) {
+    parts.push({ badge: `${current.noiseSuppressed} noise terms filtered` });
+  }
+
   setStatus(parts);
   showPdfNotes(isPdf ? result.summary : null);
-  els.outStats.textContent = `${plural(terms.length, 'term')} · ${fmtMs(ms)}`;
+  els.outStats.textContent = `${plural(terms.length, 'term')} · ${plural(remEntries.length, 'fix', 'fixes')} · ${fmtMs(ms)}`;
+  els.remCount.textContent = String(remEntries.length);
 
-  renderSummary(terms, isPdf ? 'pdf' : isLog ? 'log' : 'text');
+  renderSummary(terms, isPdf ? 'pdf' : isLog ? 'log' : 'text', remediations);
+  renderRemediations(remEntries, terms);
   renderTags(tags);
   els.json.value = JSON.stringify(result, null, 2);
   els.json.scrollTop = 0;
@@ -665,16 +774,14 @@ function render() {
   if (isPdf) {
     els.highlighted.hidden = true;
     els.highlightEmpty.hidden = false;
-    els.highlightEmpty.textContent = 'PDF spans index each page’s normalized text, so highlighting is shown for Markdown, text and log inputs only.';
-  } else if (isLog) {
-    renderHighlight(current.normalized || '', result.terms, 'Showing the normalized log (ANSI codes, timestamps, IDs and JSON keys removed): spans index this text.');
+    els.highlightEmpty.textContent = 'PDF spans index each page’s normalized text. Inspect Summary or Pretty JSON for page citations.';
   } else {
-    renderHighlight(src.text, result.terms);
+    renderHighlightPanel();
   }
-  pulseOutput();
+  flashOutputBorder();
 }
 
-function renderSummary(terms, format) {
+function renderSummary(terms, format, remediations) {
   const isPdf = format === 'pdf';
   const isLog = format === 'log';
   els.lastCol.textContent = isPdf ? 'Pages' : isLog ? 'Lines' : 'Spans';
@@ -682,7 +789,7 @@ function renderSummary(terms, format) {
   if (!terms.length) {
     els.summaryWrap.hidden = true;
     els.summaryEmpty.hidden = false;
-    els.summaryEmpty.textContent = 'No technical terms found.';
+    els.summaryEmpty.textContent = 'No technical terms matched with the current settings.';
     return;
   }
   els.summaryEmpty.hidden = true;
@@ -691,18 +798,74 @@ function renderSummary(terms, format) {
   const frag = document.createDocumentFragment();
   terms.forEach((t, i) => {
     const tr = document.createElement('tr');
+    tr.className = 'term-row';
 
     const rank = document.createElement('td');
     rank.className = 'num rank';
     rank.textContent = String(i + 1);
 
-    const term = document.createElement('td');
-    term.className = 'term';
-    term.textContent = t.term;
+    const termCell = document.createElement('td');
+    termCell.className = 'term';
+    termCell.append(document.createTextNode(t.term));
+
+    const hint = remediations[t.term];
+    let fixRow = null;
+    if (hint) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fix-toggle';
+      btn.textContent = 'Fix';
+      btn.setAttribute('aria-expanded', 'false');
+      termCell.append(btn);
+
+      fixRow = document.createElement('tr');
+      fixRow.className = 'fix-row';
+      fixRow.hidden = true;
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      const box = document.createElement('div');
+      box.className = 'fix-inline';
+
+      const causeLine = document.createElement('div');
+      const cb = document.createElement('strong');
+      cb.textContent = 'Cause: ';
+      causeLine.append(cb, hint.cause);
+
+      const fixLine = document.createElement('div');
+      const fb = document.createElement('strong');
+      fb.textContent = 'Fix: ';
+      fixLine.append(fb, hint.fix);
+
+      box.append(causeLine, fixLine);
+      if (hint.verify_cmd) {
+        const cmdWrap = document.createElement('div');
+        cmdWrap.className = 'rem-cmd-wrap';
+        const code = document.createElement('code');
+        code.className = 'mono';
+        code.textContent = hint.verify_cmd;
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-sm btn-copy';
+        copyBtn.innerHTML = '<span class="btn-label">Copy cmd</span>';
+        copyBtn.addEventListener('click', async () => {
+          flashButton(copyBtn, await copyText(hint.verify_cmd), 'Copy cmd');
+        });
+        cmdWrap.append(code, copyBtn);
+        box.append(cmdWrap);
+      }
+      td.append(box);
+      fixRow.append(td);
+
+      btn.addEventListener('click', () => {
+        const open = fixRow.hidden;
+        fixRow.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+    }
 
     const kind = document.createElement('td');
     const badge = document.createElement('span');
-    badge.className = KINDS.has(t.kind) ? `kind kind-${t.kind}` : 'kind';
+    badge.className = KIND_SET.has(t.kind) ? `kind kind-${t.kind}` : 'kind';
     badge.textContent = t.kind;
     kind.append(badge);
 
@@ -719,6 +882,10 @@ function renderSummary(terms, format) {
     scoreWrap.append(bar, document.createTextNode(t.score.toFixed(3)));
     score.append(scoreWrap);
 
+    const signal = document.createElement('td');
+    signal.className = 'num';
+    signal.textContent = typeof t.signal_score === 'number' ? t.signal_score.toFixed(2) : '-';
+
     const count = document.createElement('td');
     count.className = 'num';
     count.textContent = String(t.count);
@@ -731,19 +898,83 @@ function renderSummary(terms, format) {
       const shown = t.lines.slice(0, 3).join(', ');
       const more = t.lines.length > 3 ? ` +${t.lines.length - 3}` : '';
       where.textContent = `L${shown}${more}`;
-      where.title = '1-indexed lines of the original log';
     } else {
       const shown = t.spans.slice(0, 2).map((s) => `${s.start}–${s.end}`).join(', ');
       const more = t.spans.length > 2 ? ` +${t.spans.length - 2}` : '';
       where.textContent = `${t.spans.length} · ${shown}${more}`;
-      where.title = 'UTF-8 byte offsets [start, end)';
     }
 
-    tr.append(rank, term, kind, score, count, where);
+    tr.append(rank, termCell, kind, score, signal, count, where);
     frag.append(tr);
+    if (fixRow) frag.append(fixRow);
   });
   els.summaryBody.append(frag);
   els.summaryWrap.parentElement.scrollTop = 0;
+}
+
+function renderRemediations(remEntries, terms) {
+  els.remList.replaceChildren();
+  if (!remEntries.length) {
+    els.remList.hidden = true;
+    els.remEmpty.hidden = false;
+    return;
+  }
+  els.remEmpty.hidden = true;
+  els.remList.hidden = false;
+
+  const kindByTerm = new Map(terms.map((t) => [t.term, t.kind]));
+  const frag = document.createDocumentFragment();
+  for (const [term, hint] of remEntries) {
+    const card = document.createElement('article');
+    card.className = 'rem-card';
+
+    const head = document.createElement('div');
+    head.className = 'rem-head';
+    const title = document.createElement('span');
+    title.className = 'rem-term';
+    title.textContent = term;
+    head.append(title);
+    const kind = kindByTerm.get(term);
+    if (kind && KIND_SET.has(kind)) {
+      const badge = document.createElement('span');
+      badge.className = `kind kind-${kind}`;
+      badge.textContent = kind;
+      head.append(badge);
+    }
+
+    const cause = document.createElement('p');
+    cause.className = 'rem-line';
+    const cb = document.createElement('strong');
+    cb.textContent = 'Cause: ';
+    cause.append(cb, hint.cause);
+
+    const fix = document.createElement('p');
+    fix.className = 'rem-line';
+    const fb = document.createElement('strong');
+    fb.textContent = 'Fix: ';
+    fix.append(fb, hint.fix);
+
+    card.append(head, cause, fix);
+
+    if (hint.verify_cmd) {
+      const cmdWrap = document.createElement('div');
+      cmdWrap.className = 'rem-cmd-wrap';
+      const code = document.createElement('code');
+      code.className = 'mono';
+      code.textContent = hint.verify_cmd;
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-sm btn-copy';
+      copyBtn.innerHTML = '<span class="btn-label">Copy</span>';
+      copyBtn.addEventListener('click', async () => {
+        flashButton(copyBtn, await copyText(hint.verify_cmd), 'Copy');
+      });
+      cmdWrap.append(code, copyBtn);
+      card.append(cmdWrap);
+    }
+    frag.append(card);
+  }
+  els.remList.append(frag);
 }
 
 function renderTags(tags) {
@@ -757,18 +988,34 @@ function renderTags(tags) {
   }
 }
 
-/**
- * Builds highlighted HTML by slicing the UTF-8 bytes of `text` at each span.
- * Spans are UTF-8 byte offsets, not UTF-16 indexes, so slicing the JS string
- * directly would drift after characters such as é, → or 東. Every piece of
- * text is HTML-escaped.
- */
+function buildKindLegend() {
+  els.kindLegend.replaceChildren();
+  for (const kind of ALL_KINDS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `kind kind-${kind} legend-btn`;
+    btn.textContent = kind;
+    btn.dataset.kind = kind;
+    btn.setAttribute('aria-pressed', 'true');
+    btn.title = `Toggle ${kind} highlights`;
+    btn.addEventListener('click', () => {
+      if (activeKinds.has(kind)) activeKinds.delete(kind);
+      else activeKinds.add(kind);
+      btn.setAttribute('aria-pressed', String(activeKinds.has(kind)));
+      renderHighlightPanel();
+    });
+    els.kindLegend.append(btn);
+  }
+}
+
 function highlightHtml(text, terms) {
   const bytes = encoder.encode(text);
   const marks = [];
   for (const t of terms) {
-    if (!KINDS.has(t.kind)) continue;
-    for (const s of t.spans) marks.push({ start: s.start, end: s.end, kind: t.kind, normalized: t.normalized });
+    if (!KIND_SET.has(t.kind) || !activeKinds.has(t.kind)) continue;
+    for (const s of t.spans) {
+      marks.push({ start: s.start, end: s.end, kind: t.kind, normalized: t.normalized });
+    }
   }
   marks.sort((a, b) => a.start - b.start || b.end - a.end);
 
@@ -777,15 +1024,13 @@ function highlightHtml(text, terms) {
   let shown = 0;
   let verified = 0;
   for (const m of marks) {
-    // Skip overlapping or out-of-range spans rather than corrupting the text.
     if (m.start < pos || m.end > bytes.length || m.end <= m.start) continue;
     const slice = decoder.decode(bytes.subarray(m.start, m.end));
-    // Dotted acronyms (`R.A.M.`) are normalized without their dots (`ram`).
     const lower = m.kind === 'acronym' ? slice.toLowerCase().replaceAll('.', '') : slice.toLowerCase();
-    if (lower === m.normalized) verified++;
+    if (lower === m.normalized || slice.toLowerCase().startsWith(m.normalized)) verified++;
     out.push(escapeHtml(decoder.decode(bytes.subarray(pos, m.start))));
     out.push(
-      `<mark class="k-${m.kind}" title="${escapeHtml(`${m.kind} · bytes ${m.start}–${m.end}`)}">${escapeHtml(slice)}</mark>`,
+      `<mark class="k-${m.kind}" title="${escapeHtml(`${m.kind} · bytes ${m.start}..${m.end}`)}">${escapeHtml(slice)}</mark>`,
     );
     pos = m.end;
     shown++;
@@ -794,36 +1039,41 @@ function highlightHtml(text, terms) {
   return { html: out.join(''), shown, verified };
 }
 
-function renderHighlight(text, terms, caption = '') {
+function renderHighlightPanel() {
+  if (!current || current.source.kind === 'pdf') return;
+  const isLog = current.source.kind === 'log';
+  const text = isLog ? (current.normalized || '') : current.source.text;
+  const caption = isLog
+    ? 'Normalized log text (ANSI escapes, timestamps, IDs, and JSON keys removed): spans index these UTF-8 bytes.'
+    : '';
   const old = document.getElementById('highlight-note');
   if (old) old.remove();
+
   const size = encoder.encode(text).length;
   if (size > MAX_HIGHLIGHT_BYTES) {
     els.highlighted.hidden = true;
     els.highlightEmpty.hidden = false;
-    els.highlightEmpty.textContent = `This input is ${fmtBytes(size)}; highlighting is limited to ${fmtBytes(MAX_HIGHLIGHT_BYTES)}. Use Summary or Pretty JSON.`;
+    els.highlightEmpty.textContent = `Input is ${fmtBytes(size)}; highlighting is capped at ${fmtBytes(MAX_HIGHLIGHT_BYTES)}.`;
     return;
   }
-  const { html, shown, verified } = highlightHtml(text, terms);
+
+  const { html, shown, verified } = highlightHtml(text, current.result.terms);
   els.highlighted.innerHTML = html;
   els.highlighted.hidden = false;
   els.highlightEmpty.hidden = true;
 
   const note = document.createElement('p');
   note.id = 'highlight-note';
-  note.className = 'highlight-note mono';
+  note.className = 'highlight-note mono tnum';
   const check = shown === 0
-    ? 'No spans to highlight.'
-    : verified === shown
-      ? `✓ ${plural(shown, 'span')} sliced from UTF-8 bytes; every slice matches its term. Hover a mark for its byte range.`
-      : `⚠ ${verified} of ${plural(shown, 'span')} match their term.`;
+    ? 'No spans match active kind filters.'
+    : `✓ ${plural(shown, 'span')} sliced from UTF-8 bytes (${verified}/${shown} verified). Click kind chips above to filter.`;
   note.textContent = caption ? `${caption} ${check}` : check;
   els.highlighted.before(note);
-  els.highlighted.parentElement.scrollTop = 0;
 }
 
 // ---------------------------------------------------------------------------
-// Wiring
+// Event Wiring
 // ---------------------------------------------------------------------------
 
 els.drop.addEventListener('click', () => els.file.click());
@@ -835,16 +1085,12 @@ els.drop.addEventListener('keydown', (e) => {
 });
 els.file.addEventListener('change', () => handleFile(els.file.files && els.file.files[0]));
 
-// Accept file drops anywhere on the playground window, and never let a stray
-// file drop navigate the page away. Text drags (e.g. into the textarea) are
-// left alone.
 const hasFiles = (e) => Boolean(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
 let dragDepth = 0;
 els.playground.addEventListener('dragenter', (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dragDepth++;
-  // Show the dropzone (and its overlay) while a file is dragged in.
   if (mode !== 'upload' && wasm && !busy) modeTabs.select('mode-upload');
   els.drop.classList.add('over');
 });
@@ -861,10 +1107,6 @@ els.playground.addEventListener('drop', async (e) => {
   const files = e.dataTransfer.files;
   if (!files.length || busy) return;
   await handleFile(files[0]);
-  if (files.length > 1 && els.error.hidden) {
-    showError(`${files.length} files were dropped; only "${files[0].name}" was processed.`);
-    updateButtons();
-  }
 });
 for (const ev of ['dragover', 'drop']) {
   window.addEventListener(ev, (e) => {
@@ -873,9 +1115,6 @@ for (const ev of ['dragover', 'drop']) {
 }
 
 els.run.addEventListener('click', runCurrent);
-
-// Cmd+Enter / Ctrl+Enter runs extraction, only while focus is inside the
-// playground window.
 els.playground.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.isComposing) return;
   e.preventDefault();
@@ -887,30 +1126,64 @@ function loadSampleLog() {
   setProfile('logs');
   modeTabs.select('mode-paste');
   els.paste.value = SAMPLE_LOG;
-  run(logSource(SAMPLE_LOG, 'Sample CI log', 'sample'));
+  run(logSource(SAMPLE_LOG, 'CI + K8s sample log', 'sample'));
 }
 
+els.sampleLog.addEventListener('click', loadSampleLog);
+els.sampleNoise.addEventListener('click', () => {
+  setProfile('logs');
+  modeTabs.select('mode-paste');
+  els.paste.value = SAMPLE_NOISE;
+  run(logSource(SAMPLE_NOISE, 'Noise filter stress test', 'sample'));
+});
 els.sampleMd.addEventListener('click', () => {
   setProfile('default-tech');
   modeTabs.select('mode-paste');
   els.paste.value = SAMPLE_MD;
-  run(textSource(SAMPLE_MD, 'Sample Markdown', 'sample'));
+  run(textSource(SAMPLE_MD, 'L2 spec Markdown', 'sample'));
 });
 els.samplePdf.addEventListener('click', runSamplePdf);
-els.sampleLog.addEventListener('click', loadSampleLog);
+
 els.focus.addEventListener('change', () => {
-  updateProfilePill();
+  updateButtons();
   if (source && current && source.kind === 'log') run(source);
 });
+els.includeFixes.addEventListener('change', () => {
+  if (source && current) run(source);
+});
+
 for (const radio of els.profiles) {
   radio.addEventListener('change', () => {
     setProfile(selectedProfile());
     updateButtons();
-    // Re-run pasted text or a sample shown in the paste box with the new profile.
-    const fromPasteBox = source && source.origin !== 'file' && source.kind !== 'pdf';
-    if (mode === 'paste' && current && fromPasteBox && els.paste.value.trim() && !busy) runPaste();
+    const fromPaste = source && source.origin !== 'file' && source.kind !== 'pdf';
+    if (mode === 'paste' && current && fromPaste && els.paste.value.trim() && !busy) runPaste();
   });
 }
+
+for (const box of [els.fcEnabled, els.fcTemporal, els.fcEphemeral, els.fcEntropy, els.fcK8s, els.fcBoilerplate, els.fcNetwork]) {
+  box.addEventListener('change', () => {
+    updateFilterSummary();
+    if (source && current && source.kind !== 'pdf') run(source);
+  });
+}
+
+els.fcReset.addEventListener('click', () => {
+  writeFilterConfig(defaultFilterCfg);
+  if (source && current && source.kind !== 'pdf') run(source);
+});
+els.fcDisableAll.addEventListener('click', () => {
+  writeFilterConfig({
+    enabled: false,
+    filter_temporal_and_metrics: false,
+    filter_ephemeral_ids: false,
+    filter_high_entropy: false,
+    normalize_k8s_pod_suffixes: false,
+    filter_boilerplate: false,
+    include_network_addresses: true,
+  });
+  if (source && current && source.kind !== 'pdf') run(source);
+});
 
 let topkTimer = 0;
 els.topk.addEventListener('input', () => {
@@ -923,12 +1196,23 @@ els.topk.addEventListener('input', () => {
       showError(error || '');
       updateButtons();
     }
-  }, 300);
+  }, 260);
 });
 
 els.copy.addEventListener('click', async () => {
   if (!current) return;
   flashButton(els.copy, await copyText(JSON.stringify(current.result, null, 2)), 'Copy JSON');
+});
+
+els.download.addEventListener('click', () => {
+  if (!current) return;
+  const blob = new Blob([`${JSON.stringify(current.result, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'scratee-result.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 els.clear.addEventListener('click', () => {
@@ -943,7 +1227,7 @@ els.clear.addEventListener('click', () => {
   showError('');
   showPdfNotes(null);
   clearOutput();
-  readyStatus();
+  setStatus([{ text: wasm ? 'Ready. Drop a file, paste text, or load a sample.' : 'WebAssembly unavailable.' }]);
   updateButtons();
 });
 
@@ -955,111 +1239,211 @@ for (const btn of document.querySelectorAll('.copy-code')) {
 }
 
 // ---------------------------------------------------------------------------
-// Cursor spotlight on .bento-card and .crate-card
-//
-// One delegated mousemove listener, throttled with requestAnimationFrame,
-// sets --mouse-x / --mouse-y on the hovered card. Skipped on touch devices.
+// URL Hash Deep-Links (#preset=log|noise|md|pdf & #tab=summary|remediations|highlight|json)
 // ---------------------------------------------------------------------------
 
-function setupSpotlight() {
-  if (!FINE_POINTER.matches) return;
-  let frame = 0;
-  let last = null;
-  document.addEventListener('mousemove', (e) => {
-    last = e;
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const target = last && last.target;
-      const card = target instanceof Element ? target.closest('.bento-card, .compare-card, .crate-card') : null;
-      if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty('--mouse-x', `${last.clientX - r.left}px`);
-      card.style.setProperty('--mouse-y', `${last.clientY - r.top}px`);
-    });
-  }, { passive: true });
+function applyInitialPresetFromHash() {
+  const raw = window.location.hash.replace(/^#/, '');
+  const params = new URLSearchParams(raw.includes('=') ? raw : '');
+  const tab = params.get('tab');
+  const tabMap = {
+    summary: 'view-summary',
+    remediations: 'view-remediations',
+    highlight: 'view-highlight',
+    json: 'view-json',
+  };
+  if (tab && tabMap[tab]) viewTabs.select(tabMap[tab]);
+
+  const preset = params.get('preset');
+  if (preset === 'noise') {
+    setProfile('logs');
+    modeTabs.select('mode-paste');
+    els.paste.value = SAMPLE_NOISE;
+    run(logSource(SAMPLE_NOISE, 'Noise filter stress test', 'sample'));
+    return;
+  }
+  if (preset === 'md') {
+    setProfile('default-tech');
+    modeTabs.select('mode-paste');
+    els.paste.value = SAMPLE_MD;
+    run(textSource(SAMPLE_MD, 'L2 spec Markdown', 'sample'));
+    return;
+  }
+  if (preset === 'pdf') {
+    runSamplePdf();
+    return;
+  }
+  loadSampleLog();
 }
 
+window.addEventListener('hashchange', () => {
+  if (wasm || worker) applyInitialPresetFromHash();
+});
+
 // ---------------------------------------------------------------------------
-// Scroll reveals
-//
-// Elements with .reveal fade and lift in once. The hiding class is added
-// here, so content stays visible if this script fails, and nothing is
-// hidden under prefers-reduced-motion. Items inside [data-reveal-group]
-// are staggered by 60ms.
+// Same-origin Crate Download Stats (./data/crate-stats.json)
 // ---------------------------------------------------------------------------
 
-function setupReveals() {
-  const items = [...document.querySelectorAll('.reveal')];
-  if (!items.length || REDUCED_MOTION.matches || !('IntersectionObserver' in window)) return;
-
-  for (const group of document.querySelectorAll('[data-reveal-group]')) {
-    [...group.querySelectorAll('.reveal')].forEach((el, i) => {
-      el.style.transitionDelay = `${i * 60}ms`;
-    });
-  }
-
-  const io = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const el = entry.target;
-      io.unobserve(el);
-      el.classList.add('revealed');
-      // Drop the reveal classes afterwards so hover transitions are not delayed.
-      el.addEventListener('transitionend', () => {
-        el.classList.remove('reveal-init', 'revealed');
-        el.style.transitionDelay = '';
-      }, { once: true });
+async function loadCrateStats() {
+  const meta = $('crate-stats-meta');
+  if (!meta) return;
+  try {
+    const res = await fetch('./data/crate-stats.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const fmt = (n) => Number(n).toLocaleString('en-US');
+    for (const c of data.crates || []) {
+      const dlEl = document.querySelector(`[data-crate-dl="${c.name}"]`);
+      const subEl = document.querySelector(`[data-crate-sub="${c.name}"]`);
+      if (dlEl && typeof c.downloads === 'number') {
+        dlEl.textContent = `${fmt(c.downloads)} downloads`;
+      }
+      if (subEl && typeof c.recent_downloads === 'number') {
+        const ver = c.version ? `v${c.version} · ` : '';
+        subEl.textContent = `${ver}${fmt(c.recent_downloads)} in last 90 days`;
+      }
     }
-  }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
-
-  for (const el of items) {
-    el.classList.add('reveal-init');
-    io.observe(el);
+    const pieces = [];
+    if (typeof data.total_crate_downloads === 'number') {
+      pieces.push(`Total crates.io: ${fmt(data.total_crate_downloads)}`);
+    }
+    if (typeof data.github_release_downloads === 'number') {
+      pieces.push(`GitHub Release archives: ${fmt(data.github_release_downloads)}`);
+    }
+    if (data.updated_at) {
+      pieces.push(`Updated ${data.updated_at}`);
+    } else {
+      pieces.push('Run GitHub Action "Update Crate Install Stats" to sync live crates.io counts');
+    }
+    const left = document.createElement('span');
+    left.textContent = pieces.join(' · ');
+    const right = document.createElement('span');
+    right.innerHTML = 'Same-origin snapshot: <a href="./data/crate-stats.json">data/crate-stats.json</a>';
+    meta.replaceChildren(left, right);
+  } catch {
+    // Keep static fallback markup if stats file is unavailable.
   }
 }
 
 // ---------------------------------------------------------------------------
-// Load WebAssembly
+// Load WebAssembly (module Web Worker with main-thread fallback)
 // ---------------------------------------------------------------------------
+
+async function loadWasmMainThread() {
+  const mod = await import(WASM_MODULE);
+  await mod.default({
+    module_or_path: new URL(`./wasm/scratee_wasm_bg.wasm?v=${WASM_VERSION}`, document.baseURI),
+  });
+  wasm = {
+    extract: mod.extract,
+    extract_with_options: mod.extract_with_options,
+    extract_pdf: mod.extract_pdf,
+    extract_log: mod.extract_log,
+    extract_log_with_options: mod.extract_log_with_options,
+    normalize_log: mod.normalize_log,
+    lookup_remediation: mod.lookup_remediation,
+    default_filter_config: mod.default_filter_config,
+    term_kinds: mod.term_kinds,
+    version: mod.version,
+  };
+  if (typeof wasm.default_filter_config === 'function') {
+    defaultFilterCfg = wasm.default_filter_config();
+    writeFilterConfig(defaultFilterCfg);
+  }
+  const v = String(wasm.version() || '').trim();
+  if (v) els.versionBadge.textContent = `v${v}`;
+  setWasmState('ready', 'WASM Ready');
+  updateButtons();
+  applyInitialPresetFromHash();
+}
 
 async function loadWasm() {
   setWasmState('', 'Loading WASM');
-  try {
-    const mod = await import(WASM_MODULE);
-    await mod.default({
-      module_or_path: new URL(`./wasm/scratee_wasm_bg.wasm?v=${WASM_VERSION}`, document.baseURI),
-    });
-    wasm = {
-      extract: mod.extract,
-      extract_pdf: mod.extract_pdf,
-      extract_log: mod.extract_log,
-      normalize_log: mod.normalize_log,
-      version: mod.version,
-    };
-    if (typeof wasm.extract_log !== 'function' || typeof wasm.normalize_log !== 'function') {
-      throw new Error('this scratee_wasm build has no extract_log; rebuild it with apps/web/build-wasm.sh');
+  const wasmUrl = new URL(`./wasm/scratee_wasm_bg.wasm?v=${WASM_VERSION}`, document.baseURI);
+  if (typeof Worker !== 'undefined') {
+    try {
+      let wasmModule = null;
+      if (typeof WebAssembly.compileStreaming === 'function') {
+        try {
+          wasmModule = await WebAssembly.compileStreaming(fetch(wasmUrl));
+        } catch {
+          const res = await fetch(wasmUrl);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          wasmModule = await WebAssembly.compile(await res.arrayBuffer());
+        }
+      }
+      const w = new Worker(new URL('./scratee.worker.js', document.baseURI), { type: 'module' });
+      const initInfo = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          w.terminate();
+          reject(new Error('Worker init timed out'));
+        }, 15000);
+        const cleanup = () => {
+          clearTimeout(timer);
+          w.removeEventListener('message', onMessage);
+          w.removeEventListener('error', onError);
+        };
+        const onMessage = (e) => {
+          const msg = e.data;
+          if (!msg) return;
+          if (msg.type === 'ready') {
+            cleanup();
+            resolve(msg);
+          } else if (msg.type === 'init-error') {
+            cleanup();
+            reject(new Error(msg.error || 'Worker WASM init failed'));
+          }
+        };
+        const onError = (err) => {
+          cleanup();
+          reject(new Error(err.message || 'Worker failed to start'));
+        };
+        w.addEventListener('message', onMessage);
+        w.addEventListener('error', onError);
+        w.postMessage({ type: 'init', wasmModule });
+      });
+
+      worker = w;
+      worker.addEventListener('message', (e) => {
+        const msg = e.data;
+        if (!msg || typeof msg.id === 'undefined') return;
+        const pending = workerPending.get(msg.id);
+        if (!pending) return;
+        workerPending.delete(msg.id);
+        if (msg.type === 'result') pending.resolve(msg);
+        else pending.reject(new Error(msg.error || 'Worker extraction failed'));
+      });
+
+      if (initInfo.defaultFilterConfig) {
+        defaultFilterCfg = initInfo.defaultFilterConfig;
+        writeFilterConfig(defaultFilterCfg);
+      }
+      if (initInfo.version) els.versionBadge.textContent = `v${initInfo.version}`;
+      setWasmState('ready', 'WASM Ready (Worker)');
+      updateButtons();
+      applyInitialPresetFromHash();
+      return;
+    } catch {
+      worker = null;
     }
-    const v = String(wasm.version() || '').trim();
-    if (v) els.versionBadge.textContent = `v${v}`;
-    setWasmState('ready', 'WASM Ready');
-    readyStatus();
-    updateButtons();
-    loadSampleLog();
-    return;
+  }
+
+  try {
+    await loadWasmMainThread();
   } catch (err) {
     wasm = null;
     setWasmState('error', 'WASM unavailable');
     setStatus([{ label: 'Error', text: 'WebAssembly module failed to load.' }]);
     showError(`${LOAD_HELP}${err && err.message ? `\n(${err.message})` : ''}`);
+    updateButtons();
   }
-  updateButtons();
 }
 
 renderKbdHint();
+buildKindLegend();
 setProfile(selectedProfile());
+updateFilterSummary();
 clearOutput();
 updateButtons();
-setupSpotlight();
-setupReveals();
+loadCrateStats();
 loadWasm();

@@ -31,3 +31,11 @@ walkdir.workspace = true
 
 [dev-dependencies]
 scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/scratee-{ target }.{ archive-format }"
+bin-dir = "scratee-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

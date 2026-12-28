@@ -1,0 +1,63 @@
+{
+  "updated_at": "2026-12-28",
+  "source": "crates.io + GitHub Releases",
+  "total_crate_downloads": 213,
+  "total_recent_downloads": 213,
+  "github_release_downloads": 29,
+  "crates": [
+    {
+      "name": "scratee",
+      "role": "CLI",
+      "published": true,
+      "downloads": 13,
+      "recent_downloads": 13,
+      "version": "0.2.1",
+      "url": "https://crates.io/crates/scratee"
+    },
+    {
+      "name": "scratee-core",
+      "role": "Core library",
+      "published": true,
+      "downloads": 77,
+      "recent_downloads": 77,
+      "version": "0.2.1",
+      "url": "https://crates.io/crates/scratee-core"
+    },
+    {
+      "name": "scratee-log",
+      "role": "Log adapter",
+      "published": true,
+      "downloads": 52,
+      "recent_downloads": 52,
+      "version": "0.2.1",
+      "url": "https://crates.io/crates/scratee-log"
+    },
+    {
+      "name": "scratee-pdf",
+      "role": "PDF adapter",
+      "published": true,
+      "downloads": 52,
+      "recent_downloads": 52,
+      "version": "0.2.1",
+      "url": "https://crates.io/crates/scratee-pdf"
+    },
+    {
+      "name": "scratee-tui",
+      "role": "Terminal TUI",
+      "published": true,
+      "downloads": 10,
+      "recent_downloads": 10,
+      "version": "0.2.1",
+      "url": "https://crates.io/crates/scratee-tui"
+    },
+    {
+      "name": "scratee-mcp",
+      "role": "MCP server",
+      "published": true,
+      "downloads": 9,
+      "recent_downloads": 9,
+      "version": "0.2.1",
+      "url": "https://crates.io/crates/scratee-mcp"
+    }
+  ]
+}

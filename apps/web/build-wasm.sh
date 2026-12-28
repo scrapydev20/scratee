@@ -16,7 +16,7 @@ if ! command -v wasm-pack >/dev/null 2>&1; then
 fi
 
 # --out-dir is relative to the crate directory (crates/scratee-wasm).
-wasm-pack build crates/scratee-wasm --target web --release --out-dir ../../apps/web/wasm
+wasm-pack build crates/scratee-wasm --target web --profile wasm-release --no-opt --out-dir ../../apps/web/wasm
 
 # wasm-pack writes a catch-all .gitignore; drop it so scratee_wasm.js and
 # scratee_wasm_bg.wasm can be committed and served as static files.

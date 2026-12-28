@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SCRATEE WebAssembly Guide: Browser API, TypeScript Types &amp; Live WASM Labs</title>
+<meta name="description" content="Complete browser integration guide for scratee-wasm: all 11 WebAssembly exports, TypeScript interfaces, UTF-8 byte-span slicing, FilterConfig toggles, deterministic remediation lookup, Web Workers, and CSP headers.">
+<link rel="canonical" href="https://scratee.scrapydev20.com/wasm.html">
+<meta name="theme-color" content="#0B0F14">
+
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://scratee.scrapydev20.com/wasm.html">
+<meta property="og:title" content="SCRATEE WebAssembly Guide &amp; Interactive Browser Labs">
+<meta property="og:description" content="Run deterministic Rust term extraction, FilterConfig noise filtering, PDF parsing, and remediation lookup locally in any browser tab.">
+<meta property="og:image" content="https://scratee.scrapydev20.com/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@ashutoshrana_20">
+<meta name="twitter:image" content="https://scratee.scrapydev20.com/assets/twitter-image.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="./styles.css">
+<link rel="modulepreload" href="./wasm/scratee_wasm.js">
+<script type="module" src="./docs.js"></script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "SCRATEE WebAssembly Integration Guide",
+  "description": "Browser API reference, TypeScript types, UTF-8 byte-span slicing, Web Worker recipes, CSP headers, and live interactive labs for scratee-wasm.",
+  "url": "https://scratee.scrapydev20.com/wasm.html",
+  "version": "0.2.1",
+  "proficiencyLevel": "Developer"
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#wasm-main">Skip to WASM guide</a>
+
+<header class="nav">
+  <div class="container nav-inner">
+    <a class="brand" href="./" aria-label="SCRATEE home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">SCRATEE</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="./#playground">Playground</a>
+      <a href="./#compare">Compare</a>
+      <a href="./docs.html">Docs</a>
+      <a href="./wasm.html" aria-current="page">WASM Guide</a>
+      <a class="btn btn-sm" href="https://github.com/scrapydev20/scratee" rel="noopener">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="btn btn-primary btn-sm" href="./#install">Install</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container docs-layout">
+  <aside class="docs-sidebar" aria-label="WASM guide navigation">
+    <div class="docs-search-wrap">
+      <label for="docs-search" class="sr-only">Filter WASM guide sections</label>
+      <input type="search" id="docs-search" class="docs-search" placeholder="Filter WASM docs...">
+      <kbd class="docs-search-kbd">/</kbd>
+    </div>
+
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">Overview</p>
+      <ul class="docs-nav-list">
+        <li><a href="#quickstart">Quickstart &amp; bundle</a></li>
+        <li><a href="#exports">All 11 WASM exports</a></li>
+        <li><a href="#types">TypeScript interfaces</a></li>
+      </ul>
+    </div>
+
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">Interactive browser labs</p>
+      <ul class="docs-nav-list">
+        <li><a href="#spans">UTF-8 byte-span slicer</a></li>
+        <li><a href="#lab-filters">Live FilterConfig lab</a></li>
+        <li><a href="#lab-remediations">Remediation lookup lab</a></li>
+      </ul>
+    </div>
+
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">Production integration</p>
+      <ul class="docs-nav-list">
+        <li><a href="#worker">Web Worker recipe</a></li>
+        <li><a href="#hosting">Hosting, CSP &amp; caching</a></li>
+        <li><a href="#limits">Budgets, errors &amp; caveats</a></li>
+        <li><a href="#build">Build from source</a></li>
+      </ul>
+    </div>
+
+    <a class="docs-nav-switch" href="./docs.html">
+      <strong>← Full Reference Docs</strong>
+      <span>CLI, TUI, MCP server, HTTP API, profiles, and Rust crates</span>
+    </a>
+  </aside>
+
+  <main class="docs-body" id="wasm-main">
+    <p class="category-line"><span class="category-dot" aria-hidden="true"></span>WebAssembly Guide · scratee-wasm v0.2.1</p>
+    <h1>SCRATEE in WebAssembly</h1>
+    <p class="section-lede">
+      <code>scratee-wasm</code> compiles <code>scratee-core</code>, <code>scratee-log</code>, and <code>scratee-pdf</code> into a standalone ES module and <code>.wasm</code> binary via <code>wasm-bindgen --target web</code>. It runs 100% locally in the browser tab, producing byte-identical output to the Rust CLI with zero network requests and zero document uploads.
+    </p>
+
+    <div class="status mono mb-0">
+      <span class="wasm-state" id="wasm-lab-status">Loading live scratee-wasm for interactive labs...</span>
+      <span class="privacy ml-auto"><code>scratee_wasm_bg.wasm</code> ~4.23 MiB · <code>scratee_wasm.js</code> 26 KB</span>
+    </div>
+
+    <!-- ===================== Quickstart ===================== -->
+    <section id="quickstart" aria-labelledby="w-quick">
+      <h2 id="w-quick">Quickstart &amp; bundle layout <a class="heading-anchor" href="#quickstart" aria-label="Link to Quickstart">#</a></h2>
+      <p>
+        Place <code>scratee_wasm.js</code> and <code>scratee_wasm_bg.wasm</code> in the same static directory served over HTTP(S). Call <code>await init()</code> once before invoking any extraction export; both the <code>default-tech</code> and <code>logs</code> extractors compile lazily on first use and stay cached for the module's lifetime.
+      </p>
+      <div class="docs-code-wrap"><pre class="code mono"><code>import init, {
+  extract,
+  extract_log_with_options,
+  extract_pdf,
+  default_filter_config,
+  lookup_remediation,
+  version,
+} from './wasm/scratee_wasm.js';
+
+// Pass a versioned URL when serving .wasm with Cache-Control: immutable
+await init({ module_or_path: './wasm/scratee_wasm_bg.wasm?v=0.2.1' });
+
+const cfg = default_filter_config();
+const log = extract_log_with_options(rawLog, 20, true, cfg, true);
+console.log(log.terms, log.remediations);
+
+const md  = extract('Patch CVE-2024-3094 before EIP-1559 rollout.', 25);
+const pdf = extract_pdf(new Uint8Array(await file.arrayBuffer()), 25);
+const fix = lookup_remediation('OOMKilled', 'infra_state');</code></pre></div>
+    </section>
+
+    <!-- ===================== All Exports ===================== -->
+    <section id="exports" aria-labelledby="w-exports">
+      <h2 id="w-exports">Complete export reference <a class="heading-anchor" href="#exports" aria-label="Link to Complete export reference">#</a></h2>
+      <p>
+        Every export serializes plain JSON-compatible JavaScript objects via <code>serde_wasm_bindgen::Serializer::json_compatible()</code>. Pass <code>undefined</code> or <code>null</code> for <code>topK</code> to retain every extracted term.
+      </p>
+      <div class="table-scroll">
+        <table class="docs-table">
+          <thead>
+            <tr>
+              <th scope="col">Export</th>
+              <th scope="col">Signature</th>
+              <th scope="col">Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>init</code> (default)</td>
+              <td><code>(options?: { module_or_path }) =&gt; Promise&lt;InitOutput&gt;</code></td>
+              <td>Fetches and instantiates <code>scratee_wasm_bg.wasm</code>. Required once before calling other exports.</td>
+            </tr>
+            <tr>
+              <td><code>initSync</code></td>
+              <td><code>({ module }) =&gt; InitOutput</code></td>
+              <td>Synchronous instantiation from pre-fetched bytes or a compiled <code>WebAssembly.Module</code> (ideal inside Web Workers).</td>
+            </tr>
+            <tr>
+              <td><code>extract</code></td>
+              <td><code>(text: string, topK?: number) =&gt; ExtractionResult</code></td>
+              <td>Markdown/plain-text extraction using the embedded <code>default-tech</code> profile and default <code>FilterConfig</code>.</td>
+            </tr>
+            <tr>
+              <td><code>extract_with_options</code></td>
+              <td><code>(text, topK?, filterConfig?, includeFixes?) =&gt; TextExtractionWithFixes</code></td>
+              <td>Same as <code>extract</code>, with custom <code>FilterConfig</code> and optional deduplicated <code>remediations</code> map (default <code>false</code>).</td>
+            </tr>
+            <tr>
+              <td><code>extract_log</code></td>
+              <td><code>(text, topK?, focusFailures?) =&gt; LogExtractionResult</code></td>
+              <td>CI/platform log extraction with the <code>logs</code> profile. Spans index the normalized log string from <code>normalize_log</code>.</td>
+            </tr>
+            <tr>
+              <td><code>extract_log_with_options</code></td>
+              <td><code>(text, topK?, focusFailures?, filterConfig?, includeFixes?) =&gt; LogExtractionWithFixes</code></td>
+              <td>Log extraction with custom <code>FilterConfig</code> and optional deduplicated <code>remediations</code> map (default <code>true</code>).</td>
+            </tr>
+            <tr>
+              <td><code>normalize_log</code></td>
+              <td><code>(text: string, focusFailures?: boolean) =&gt; string</code></td>
+              <td>Returns the exact normalized log string that <code>extract_log</code> spans index, ready for client-side highlighting.</td>
+            </tr>
+            <tr>
+              <td><code>extract_pdf</code></td>
+              <td><code>(bytes: Uint8Array, topK?: number) =&gt; PdfExtractionResult</code></td>
+              <td>Pure-Rust PDF extraction returning per-page terms and a deduplicated summary. Enforces a 64 MiB decompression budget.</td>
+            </tr>
+            <tr>
+              <td><code>lookup_remediation</code></td>
+              <td><code>(term: string, kind: TermKind) =&gt; RemediationHint | null</code></td>
+              <td>Deterministic static lookup returning <code>{ cause, fix, verify_cmd? }</code> or <code>null</code>. Throws if <code>kind</code> is unknown.</td>
+            </tr>
+            <tr>
+              <td><code>default_filter_config</code></td>
+              <td><code>() =&gt; FilterConfig</code></td>
+              <td>Returns the default noise-filtering configuration object so callers can inspect or override individual booleans.</td>
+            </tr>
+            <tr>
+              <td><code>term_kinds</code></td>
+              <td><code>() =&gt; TermKind[]</code></td>
+              <td>Returns all 11 <code>TermKind</code> strings in matcher precedence order.</td>
+            </tr>
+            <tr>
+              <td><code>version</code></td>
+              <td><code>() =&gt; string</code></td>
+              <td>Returns the workspace / <code>scratee-core</code> version (currently <code>"0.2.1"</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== TypeScript Definitions ===================== -->
+    <section id="types" aria-labelledby="w-types">
+      <h2 id="w-types">TypeScript interfaces <a class="heading-anchor" href="#types" aria-label="Link to TypeScript interfaces">#</a></h2>
+      <p>
+        Generated declarations live in <code>scratee_wasm.d.ts</code> alongside the JS wrapper:
+      </p>
+      <div class="docs-code-wrap"><pre class="code mono"><code>export type TermKind =
+  | "cve_id" | "standard_id" | "error_code" | "infra_state"
+  | "protocol" | "function_symbol" | "config_key" | "cli_flag"
+  | "identifier" | "acronym" | "technical_phrase";
+
+export interface FilterConfig {
+  enabled: boolean;
+  filter_temporal_and_metrics: boolean;
+  filter_ephemeral_ids: boolean;
+  filter_high_entropy: boolean;
+  normalize_k8s_pod_suffixes: boolean;
+  filter_boilerplate: boolean;
+  include_network_addresses: boolean;
+}
+
+export interface RemediationHint {
+  cause: string;
+  fix: string;
+  verify_cmd?: string;
+}
+
+export interface ExtractedTerm {
+  term: string;
+  normalized: string;
+  kind: TermKind;
+  score: number;
+  signal_score: number;
+  count: number;
+  spans: Array&lt;{ start: number; end: number }&gt;;
+  lines?: number[]; // present on log results (1-indexed original lines)
+  pages?: number[]; // present on PDF summary terms
+}</code></pre></div>
+    </section>
+
+    <!-- ===================== Lab 1: UTF-8 Byte-Span Slicer ===================== -->
+    <section id="spans" aria-labelledby="w-spans">
+      <h2 id="w-spans">UTF-8 byte-span slicing (live lab) <a class="heading-anchor" href="#spans" aria-label="Link to UTF-8 byte-span slicing">#</a></h2>
+      <p>
+        Spans are <strong>UTF-8 byte offsets</strong>, not JavaScript UTF-16 code-unit indices. Calling <code>text.slice(span.start, span.end)</code> directly will drift after any multi-byte character such as <code>é</code>, <code>→</code>, <code>東京</code>, or <code>🚀</code>. Always slice <code>TextEncoder</code> bytes instead:
+      </p>
+      <div class="docs-code-wrap"><pre class="code mono"><code>const bytes = new TextEncoder().encode(text); // for logs: encode normalize_log(text, focus)
+const dec = new TextDecoder('utf-8');
+for (const term of result.terms) {
+  for (const { start, end } of term.spans) {
+    const exact = dec.decode(bytes.subarray(start, end));
+  }
+}</code></pre></div>
+
+      <div class="lab-card">
+        <div class="lab-head">
+          <span class="lab-title">Live Lab 1 · UTF-8 Byte Slice vs. Broken UTF-16 Slice</span>
+          <button type="button" class="btn btn-sm btn-primary" id="lab-span-run">Re-slice</button>
+        </div>
+        <div class="lab-body">
+          <label for="lab-span-input" class="lab-box-label">Edit text containing multi-byte UTF-8 characters:</label>
+          <input type="text" id="lab-span-input" class="lab-input" value="Café → 東京 🚀: patch CVE-2026-18421 on `state_root` via `retryWithBackoff()` over TLSv1.3">
+          <div class="lab-split">
+            <div>
+              <span class="lab-box-label text-signal">✓ TextEncoder / TextDecoder (exact UTF-8 bytes)</span>
+              <pre class="lab-out" id="lab-span-utf8">Loading...</pre>
+            </div>
+            <div>
+              <span class="lab-box-label text-danger">× Naive JS text.slice(start, end) (UTF-16 drift)</span>
+              <pre class="lab-out" id="lab-span-utf16">Loading...</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Lab 2: Live FilterConfig Inspector ===================== -->
+    <section id="lab-filters" aria-labelledby="w-filters">
+      <h2 id="w-filters">Live <code>FilterConfig</code> inspector <a class="heading-anchor" href="#lab-filters" aria-label="Link to FilterConfig inspector">#</a></h2>
+      <p>
+        Toggle any noise-filtering flag below to run <code>extract_with_options(text, 25, filterConfig, false)</code> live in WebAssembly and watch timestamps, JWTs, UUIDs, pod suffixes, and boilerplate appear or vanish.
+      </p>
+      <div class="lab-card">
+        <div class="lab-head">
+          <span class="lab-title">Live Lab 2 · Interactive FilterConfig Policy</span>
+        </div>
+        <div class="lab-body">
+          <label for="lab-fc-sample" class="lab-box-label">Sample input with mixed signal and noise:</label>
+          <input type="text" id="lab-fc-sample" class="lab-input" value="2026-12-24T20:14:02Z INFO GET /healthz 1.4ms 45.2MB 192.168.1.44 550e8400-e29b-41d4-a716-446655440000 pod/payment-worker-7f9b8c6d5-x9k2p hit OOMKilled SQLSTATE 23505 TLSv1.3 --release">
+          <div class="lab-row">
+            <label class="chk"><input type="checkbox" id="lab-fc-enabled" checked><span class="mono">enabled</span></label>
+            <label class="chk"><input type="checkbox" id="lab-fc-temporal" checked><span class="mono">temporal_and_metrics</span></label>
+            <label class="chk"><input type="checkbox" id="lab-fc-ephemeral" checked><span class="mono">ephemeral_ids</span></label>
+            <label class="chk"><input type="checkbox" id="lab-fc-entropy" checked><span class="mono">high_entropy</span></label>
+            <label class="chk"><input type="checkbox" id="lab-fc-k8s" checked><span class="mono">normalize_k8s_pod_suffixes</span></label>
+            <label class="chk"><input type="checkbox" id="lab-fc-boilerplate" checked><span class="mono">boilerplate</span></label>
+            <label class="chk"><input type="checkbox" id="lab-fc-network"><span class="mono">include_network_addresses</span></label>
+          </div>
+          <div class="lab-split">
+            <div>
+              <span class="lab-box-label">Active FilterConfig JSON</span>
+              <pre class="lab-out" id="lab-fc-json">Loading...</pre>
+            </div>
+            <div>
+              <span class="lab-box-label">Extracted terms from WASM</span>
+              <pre class="lab-out" id="lab-fc-terms">Loading...</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Lab 3: Remediation Lookup ===================== -->
+    <section id="lab-remediations" aria-labelledby="w-rem">
+      <h2 id="w-rem">Interactive <code>lookup_remediation</code> explorer <a class="heading-anchor" href="#lab-remediations" aria-label="Link to Remediation explorer">#</a></h2>
+      <p>
+        Query the embedded static remediation catalog directly via <code>lookup_remediation(term, kind)</code>.
+      </p>
+      <div class="lab-card">
+        <div class="lab-head">
+          <span class="lab-title">Live Lab 3 · Deterministic Remediation Catalog</span>
+          <div class="samples">
+            <button type="button" class="btn btn-sm" data-rem-preset="OOMKilled|infra_state">OOMKilled</button>
+            <button type="button" class="btn btn-sm" data-rem-preset="CrashLoopBackOff|infra_state">CrashLoopBackOff</button>
+            <button type="button" class="btn btn-sm" data-rem-preset="ERR_CONNECTION_RESET|error_code">ERR_CONNECTION_RESET</button>
+            <button type="button" class="btn btn-sm" data-rem-preset="SQLSTATE 23505|error_code">SQLSTATE 23505</button>
+            <button type="button" class="btn btn-sm" data-rem-preset="ENOSPC|error_code">ENOSPC</button>
+          </div>
+        </div>
+        <div class="lab-body">
+          <div class="lab-row">
+            <label for="lab-rem-term" class="sr-only">Term name</label>
+            <input type="text" id="lab-rem-term" class="lab-input" value="OOMKilled" placeholder="Term (e.g. OOMKilled, ECONNREFUSED)">
+            <label for="lab-rem-kind" class="sr-only">Term kind</label>
+            <select id="lab-rem-kind" class="lab-select">
+              <option value="infra_state" selected>infra_state</option>
+              <option value="error_code">error_code</option>
+              <option value="cve_id">cve_id</option>
+              <option value="standard_id">standard_id</option>
+              <option value="protocol">protocol</option>
+              <option value="function_symbol">function_symbol</option>
+              <option value="config_key">config_key</option>
+              <option value="cli_flag">cli_flag</option>
+              <option value="identifier">identifier</option>
+              <option value="acronym">acronym</option>
+              <option value="technical_phrase">technical_phrase</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="lab-rem-run">Lookup</button>
+          </div>
+          <pre class="lab-out" id="lab-rem-out">Loading...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Web Worker Recipe ===================== -->
+    <section id="worker" aria-labelledby="w-worker">
+      <h2 id="w-worker">Offloading large files to a Web Worker <a class="heading-anchor" href="#worker" aria-label="Link to Web Worker recipe">#</a></h2>
+      <p>
+        Extraction runs synchronously on the calling thread. For multi-megabyte logs or large PDFs, instantiate <code>scratee-wasm</code> inside a module Worker so the main UI thread stays at 60 fps:
+      </p>
+      <div class="docs-code-wrap"><pre class="code mono"><code><span class="c">// scratee.worker.js</span>
+import init, { extract_log_with_options, extract_pdf } from './wasm/scratee_wasm.js';
+
+const ready = init({ module_or_path: './wasm/scratee_wasm_bg.wasm?v=0.2.1' });
+
+self.onmessage = async ({ data }) =&gt; {
+  await ready;
+  try {
+    const result = data.kind === 'pdf'
+      ? extract_pdf(new Uint8Array(data.buffer), data.topK)
+      : extract_log_with_options(data.text, data.topK, data.focusFailures, data.filterConfig, true);
+    self.postMessage({ id: data.id, ok: true, result });
+  } catch (err) {
+    self.postMessage({ id: data.id, ok: false, error: err.message });
+  }
+};</code></pre></div>
+    </section>
+
+    <!-- ===================== Hosting, CSP & Caching ===================== -->
+    <section id="hosting" aria-labelledby="w-hosting">
+      <h2 id="w-hosting">Hosting, strict CSP &amp; caching <a class="heading-anchor" href="#hosting" aria-label="Link to Hosting and CSP">#</a></h2>
+      <ul>
+        <li><strong>MIME type:</strong> serve <code>.wasm</code> with <code>Content-Type: application/wasm</code> so browsers can use streaming compilation (<code>WebAssembly.instantiateStreaming</code>).</li>
+        <li><strong>Immutable caching:</strong> set <code>Cache-Control: public, max-age=31536000, immutable</code> on <code>/wasm/*.wasm</code> and append <code>?v=&lt;version&gt;</code> in <code>init({ module_or_path })</code> when upgrading.</li>
+        <li><strong>Strict CSP:</strong> include <code>'wasm-unsafe-eval'</code> in <code>script-src</code> (do not use <code>'unsafe-eval'</code>). Keep <code>connect-src 'self'</code> and <code>form-action 'none'</code> to guarantee zero uploads.</li>
+        <li><strong>Local preview:</strong> browsers refuse to fetch WebAssembly from <code>file://</code>. Serve locally with <code>python3 -m http.server 8080 -d apps/web</code>.</li>
+      </ul>
+    </section>
+
+    <!-- ===================== Limits & Caveats ===================== -->
+    <section id="limits" aria-labelledby="w-limits">
+      <h2 id="w-limits">Resource budgets, errors &amp; caveats <a class="heading-anchor" href="#limits" aria-label="Link to Budgets and caveats">#</a></h2>
+      <ul>
+        <li><strong>PDF decompression cap:</strong> <code>extract_pdf</code> enforces a 64 MiB decompressed content budget per call (tighter than the 256 MiB CLI default) and a 10,000-page cap so malformed files cannot crash the tab.</li>
+        <li><strong>Clean JS errors:</strong> invalid, corrupted, encrypted, or oversized PDFs throw a standard JavaScript <code>Error</code> whose message never leaks document text.</li>
+        <li><strong>Scanned PDFs:</strong> image-only PDFs succeed with <code>summary.is_likely_scanned === true</code> rather than throwing.</li>
+        <li><strong>Node.js / V8 caveat (ADR-007):</strong> <code>lopdf</code>'s glyph-name lookup compiles to a large ~530 KB WASM function. Chrome handles repeated PDF calls cleanly, while Node 24's V8 optimizing compiler has hit Zone OOM after many consecutive PDF runs in one process. For server-side Node workloads, prefer the native CLI or <code>scratee-api</code>.</li>
+      </ul>
+    </section>
+
+    <!-- ===================== Build from Source ===================== -->
+    <section id="build" aria-labelledby="w-build">
+      <h2 id="w-build">Build from source <a class="heading-anchor" href="#build" aria-label="Link to Build from source">#</a></h2>
+      <div class="docs-code-wrap"><pre class="code mono"><code>rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --locked
+
+<span class="c"># Standalone pkg/ output (size-optimized wasm-release profile)</span>
+wasm-pack build crates/scratee-wasm --target web --profile wasm-release --no-opt
+
+<span class="c"># Or rebuild apps/web/wasm/ directly</span>
+sh apps/web/build-wasm.sh</code></pre></div>
+    </section>
+  </main>
+</div>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <p class="mono">SCRATEE v0.2.1 · Built in Rust, compiled to WebAssembly · MIT OR Apache-2.0</p>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="./">Home</a>
+      <a href="./docs.html">Docs</a>
+      <a href="./llms.txt">llms.txt</a>
+      <a href="https://github.com/scrapydev20/scratee" rel="noopener">GitHub</a>
+      <a href="https://github.com/scrapydev20/scratee/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://x.com/ashutoshrana_20" rel="noopener">X (@ashutoshrana_20)</a>
+      <a href="https://www.instagram.com/scrapydev20/" rel="noopener">Instagram (@scrapydev20)</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
