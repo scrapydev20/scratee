@@ -1,0 +1,42 @@
+# SCRATEE
+
+> Deterministic, zero-AI technical term extraction in Rust and WebAssembly. Extracts 11 kinds of technical identifiers, exact UTF-8 byte spans, and static remediation hints from CI/CD logs, Markdown specs, plain text, and PDFs, 100% locally with identical JSON output on every run.
+
+- Version: 0.2.1
+- License: MIT OR Apache-2.0
+- Website & Live WASM Workbench: https://scratee.scrapydev20.com/
+- Reference Documentation: https://scratee.scrapydev20.com/docs.html
+- WebAssembly Guide & Live Labs: https://scratee.scrapydev20.com/wasm.html
+- Source Repository: https://github.com/scrapydev20/scratee
+- Maintainer Contact (X / DM): https://x.com/ashutoshrana_20
+- Maintainer Contact (Instagram): https://www.instagram.com/scrapydev20/
+
+## Core Capabilities
+
+- **11 Precedence-Ordered `TermKind`s**: `cve_id` (CVE, CWE, GHSA, OSV, RUSTSEC), `standard_id` (EIP, ERC, RFC, PKCS), `error_code` (ERR_*, POSIX errno, E0382, SIGKILL, TS2322, SQLSTATE, ORA-*, exitCode, HTTP 5xx), `infra_state` (OOMKilled, CrashLoopBackOff, ImagePullBackOff, FailedScheduling, NodeNotReady, Evicted), `protocol` (TLSv1.3, mTLS, QUIC, gRPC, HTTP/2.0, HTTP/3, BGP, DNSSEC), `function_symbol`, `config_key`, `cli_flag`, `identifier`, `acronym`, `technical_phrase`.
+- **Exact UTF-8 Byte Spans**: Every span `[start, end)` indexes original UTF-8 bytes for Markdown/text (or normalized text for logs/PDFs), never drifting after multi-byte characters.
+- **Configurable Noise Filtering (`FilterConfig`)**: Suppresses timestamps, durations/metrics, UUIDs/ULIDs/Git SHAs/JWTs/Base64 blobs, high-entropy random tokens, boilerplate (`INFO`, `GET`, `/healthz`), and bare network addresses while canonicalizing Kubernetes pod suffixes (`payment-worker-7f9b8c6d5-x9k2p` -> `payment-worker`).
+- **Deterministic Remediation Catalog (`RemediationHint`)**: Zero-I/O compile-time catalog returning `{ cause, fix, verify_cmd? }` for recognized error codes, Kubernetes states, POSIX/filesystem errors, SQLSTATE codes, and HTTP failures.
+
+## Execution Surfaces
+
+- **CLI (`scratee`)**: `cargo install scratee` or prebuilt binaries via `install.sh` / `install.ps1`. TTY table or JSON/JSONL for CI.
+- **TUI (`scratee-tui`)**: `cargo install scratee-tui`. Interactive explorer with highlighted source context and `--baseline` regression diffs.
+- **WebAssembly (`scratee-wasm`)**: Standalone ES module (`scratee_wasm.js` + `scratee_wasm_bg.wasm`) exporting `extract`, `extract_with_options`, `extract_log`, `extract_log_with_options`, `normalize_log`, `extract_pdf`, `lookup_remediation`, `default_filter_config`, `term_kinds`, and `version`.
+- **MCP Server (`scratee-mcp`)**: `cargo install scratee-mcp`. Local `stdio` Model Context Protocol server exposing `extract_text`, `extract_file`, and `engine_info`.
+- **HTTP API (`scratee-api`)**: Stateless Axum container (`GET /health`, `POST /v1/extract`, `/v1/extract/log`, `/v1/extract/pdf`). Never logs bodies or terms.
+- **Rust Libraries**: `scratee-core`, `scratee-log`, `scratee-pdf`.
+
+## Measured Performance (2026-12-08, Intel Core i7-11370H, Windows 11, rustc 1.100.1)
+
+- Core Markdown throughput: 37–42 MB/s (~30 MB/s on dense code-heavy Markdown), linear scaling from 2 KB to 200 KB.
+- Full `rust-lang/book` `src/` (112 Markdown files, 1.22 MB): 75–130 ms end-to-end CLI wall time.
+- Browser WASM PDF budget: 64 MiB decompressed content cap per call, 0 bytes uploaded.
+
+## Boundaries (What SCRATEE Is Not)
+
+- Not an LLM: no inference, embeddings, or generated prose.
+- Not an AST parser: reads text, not syntax trees or mdBook `{{#include}}` targets.
+- Not an SCA scanner: extracts CVE/advisory IDs written in text without resolving lockfiles.
+- Not an OCR engine: PDFs require a text layer; image-only PDFs report `is_likely_scanned: true`.
+- Zero outbound network calls from core, adapters, CLI, TUI, MCP, or WASM.

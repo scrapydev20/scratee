@@ -30,3 +30,11 @@ serde_json.workspace = true
 scratee-pdf = { path = "../scratee-pdf", features = ["fixtures"] }
 rmcp = { version = "3.10.0", default-features = false, features = ["client", "transport-child-process"] }
 tokio = { version = "1.54.1", features = ["process"] }
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/scratee-{ target }.{ archive-format }"
+bin-dir = "scratee-{ target }/{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

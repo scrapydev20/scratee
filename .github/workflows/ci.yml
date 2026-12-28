@@ -60,3 +60,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: cargo test
         run: cargo test --workspace --locked
+
+  wasm-and-web:
+    name: wasm32 check + web syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo check scratee-wasm (wasm32)
+        run: cargo check -p scratee-wasm --target wasm32-unknown-unknown --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check web JS syntax
+        run: |
+          node --check apps/web/app.js
+          node --check apps/web/docs.js
+          node --check apps/web/scratee.worker.js
+          node --check scripts/update-crate-stats.mjs

@@ -125,29 +125,6 @@ const BOILERPLATE_WORDS: &[&str] = &[
     "worker",
 ];
 
-/// Secret / API-key token prefixes that should always be treated as ephemeral
-/// noise rather than `snake_case` / kebab-case identifiers.
-const SECRET_PREFIXES: &[&str] = &[
-    "sk_live_",
-    "sk_test_",
-    "pk_live_",
-    "pk_test_",
-    "rk_live_",
-    "rk_test_",
-    "whsec_",
-    "ghp_",
-    "gho_",
-    "ghs_",
-    "ghu_",
-    "github_pat_",
-    "glpat-",
-    "xoxb-",
-    "xoxp-",
-    "xoxa-",
-    "xoxr-",
-    "dpl_",
-];
-
 /// Measurement/duration/size suffixes attached to a numeric prefix.
 const METRIC_UNITS: &[&str] = &[
     "ns", "us", "µs", "μs", "ms", "s", "m", "h", "d", "b", "kb", "mb", "gb", "tb", "pb", "kib",
@@ -423,13 +400,60 @@ fn is_jwt(text: &str) -> bool {
 }
 
 /// Known secret / API-key prefix or AWS access key (`AKIA...`).
+///
+/// Matched via byte-slice patterns rather than a contiguous string-literal table
+/// so size-optimized LTO builds (such as `wasm-release`) cannot pack adjacent
+/// prefixes like `sk_test_` + `pk_live_...` into a false-positive secret match
+/// inside the compiled binary's data segment.
 fn has_secret_prefix(text: &str) -> bool {
-    if SECRET_PREFIXES.iter().any(|p| text.starts_with(p)) {
+    let b = text.as_bytes();
+    let known_prefix = matches!(
+        b,
+        [
+            b's' | b'p' | b'r',
+            b'k',
+            b'_',
+            b'l',
+            b'i',
+            b'v',
+            b'e',
+            b'_',
+            ..
+        ] | [
+            b's' | b'p' | b'r',
+            b'k',
+            b'_',
+            b't',
+            b'e',
+            b's',
+            b't',
+            b'_',
+            ..
+        ] | [b'w', b'h', b's', b'e', b'c', b'_', ..]
+            | [b'g', b'h', b'p' | b'o' | b's' | b'u', b'_', ..]
+            | [
+                b'g',
+                b'i',
+                b't',
+                b'h',
+                b'u',
+                b'b',
+                b'_',
+                b'p',
+                b'a',
+                b't',
+                b'_',
+                ..
+            ]
+            | [b'g', b'l', b'p', b'a', b't', b'-', ..]
+            | [b'x', b'o', b'x', b'b' | b'p' | b'a' | b'r', b'-', ..]
+            | [b'd', b'p', b'l', b'_', ..]
+    );
+    if known_prefix {
         return true;
     }
-    let b = text.as_bytes();
     b.len() == 20
-        && (b.starts_with(b"AKIA") || b.starts_with(b"ASIA"))
+        && matches!(b, [b'A', b'K' | b'S', b'I', b'A', ..])
         && b[4..]
             .iter()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())

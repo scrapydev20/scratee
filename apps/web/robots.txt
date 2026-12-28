@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://scratee.scrapydev20.com/sitemap.xml

@@ -3,21 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- A static page with no scripts and no requests beyond its own stylesheet
-     and Google Fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>SCRATEE Docs: CLI, TUI, MCP, HTTP API, WebAssembly and Rust Crates</title>
-<meta name="description" content="Reference for SCRATEE v0.2: install, the scratee CLI and scratee-tui explorer, log and PDF handling, the scratee-mcp tools, the scratee-api routes, the scratee-wasm exports and the Rust crates.">
-<meta name="theme-color" content="#07080A">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307080A'/%3E%3Cpath d='M9 11h14M9 16h9M9 21h12' stroke='%2322D3EE' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>SCRATEE Reference Docs: CLI, TUI, 11 Term Kinds, FilterConfig, MCP &amp; HTTP API</title>
+<meta name="description" content="Complete reference for SCRATEE v0.2.1: installation, scratee CLI, scratee-tui explorer, all 11 term kinds, FilterConfig noise filtering, deterministic remediation hints, MCP server, HTTP API, WebAssembly, and Rust crates.">
+<link rel="canonical" href="https://scratee.scrapydev20.com/docs.html">
+<meta name="theme-color" content="#0B0F14">
+
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://scratee.scrapydev20.com/docs.html">
+<meta property="og:title" content="SCRATEE Reference Documentation">
+<meta property="og:description" content="CLI, TUI, 11 TermKind taxonomy, FilterConfig noise filtering, deterministic remediations, MCP server, HTTP API, WebAssembly, and Rust crates.">
+<meta property="og:image" content="https://scratee.scrapydev20.com/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@ashutoshrana_20">
+<meta name="twitter:image" content="https://scratee.scrapydev20.com/assets/twitter-image.png">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
 <link rel="stylesheet" href="./styles.css">
+<script type="module" src="./docs.js"></script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "SCRATEE Reference Documentation",
+  "description": "Complete reference for SCRATEE v0.2.1 covering installation, CLI, TUI, 11 term kinds, noise filtering, deterministic remediation hints, MCP, HTTP API, WebAssembly, and Rust crates.",
+  "url": "https://scratee.scrapydev20.com/docs.html",
+  "version": "0.2.1",
+  "proficiencyLevel": "Developer"
+}
+</script>
 </head>
 <body>
-<a class="skip-link" href="#docs-main">Skip to content</a>
+<a class="skip-link" href="#docs-main">Skip to reference content</a>
 
 <header class="nav">
   <div class="container nav-inner">
@@ -25,14 +51,14 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">SCRATEE</span>
     </a>
-    <nav class="nav-links" aria-label="Site">
+    <nav class="nav-links" aria-label="Primary">
       <a href="./#playground">Playground</a>
       <a href="./#compare">Compare</a>
-      <a href="./#quick-start">Quick Start</a>
       <a href="./docs.html" aria-current="page">Docs</a>
-      <a class="btn btn-sm nav-gh" href="https://github.com/scrapydev20/scratee" rel="noopener">
+      <a href="./wasm.html">WASM Guide</a>
+      <a class="btn btn-sm" href="https://github.com/scrapydev20/scratee" rel="noopener">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        <span>Star on GitHub</span>
+        <span>GitHub</span>
       </a>
       <a class="btn btn-primary btn-sm" href="./#install">Install</a>
     </nav>
@@ -40,39 +66,62 @@
 </header>
 
 <div class="container docs-layout">
-  <aside class="docs-toc" aria-label="On this page">
-    <p class="eyebrow">On this page</p>
-    <ol>
-      <li><a href="#install">Install</a></li>
-      <li><a href="#cli">CLI</a></li>
-      <li><a href="#tui">TUI</a></li>
-      <li><a href="#output">Output</a></li>
-      <li><a href="#logs">Logs</a></li>
-      <li><a href="#pdf">PDFs</a></li>
-      <li><a href="#kinds">Term kinds &amp; profiles</a></li>
-      <li><a href="#mcp">MCP server</a></li>
-      <li><a href="#api">HTTP API</a></li>
-      <li><a href="#wasm">WebAssembly</a></li>
-      <li><a href="#crates">Rust crates</a></li>
-      <li><a href="#limits">Limits &amp; boundaries</a></li>
-    </ol>
+  <aside class="docs-sidebar" aria-label="Documentation navigation">
+    <div class="docs-search-wrap">
+      <label for="docs-search" class="sr-only">Filter reference sections</label>
+      <input type="search" id="docs-search" class="docs-search" placeholder="Filter sections...">
+      <kbd class="docs-search-kbd">/</kbd>
+    </div>
+
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">Getting started</p>
+      <ul class="docs-nav-list">
+        <li><a href="#install">Install</a></li>
+        <li><a href="#cli">CLI (<code>scratee</code>)</a></li>
+        <li><a href="#tui">TUI (<code>scratee-tui</code>)</a></li>
+      </ul>
+    </div>
+
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">Core engine</p>
+      <ul class="docs-nav-list">
+        <li><a href="#kinds">11 Term kinds &amp; profiles</a></li>
+        <li><a href="#filters">Noise filtering (<code>FilterConfig</code>)</a></li>
+        <li><a href="#remediations">Deterministic remediations</a></li>
+        <li><a href="#output">JSON output schema</a></li>
+        <li><a href="#logs">Logs (<code>scratee-log</code>)</a></li>
+        <li><a href="#pdf">PDFs (<code>scratee-pdf</code>)</a></li>
+      </ul>
+    </div>
+
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">Integration surfaces</p>
+      <ul class="docs-nav-list">
+        <li><a href="#mcp">MCP server</a></li>
+        <li><a href="#api">HTTP API</a></li>
+        <li><a href="#wasm">WebAssembly overview</a></li>
+        <li><a href="#crates">Rust crates</a></li>
+        <li><a href="#limits">Benchmarks &amp; boundaries</a></li>
+      </ul>
+    </div>
+
+    <a class="docs-nav-switch" href="./wasm.html">
+      <strong>Dedicated WASM Guide →</strong>
+      <span>All 11 exports, TypeScript types, Workers, and 3 live browser labs</span>
+    </a>
   </aside>
 
   <main class="docs-body" id="docs-main">
-    <p class="eyebrow">Docs · v0.2.1</p>
-    <h1 class="gradient-text">SCRATEE reference</h1>
+    <p class="category-line"><span class="category-dot" aria-hidden="true"></span>Reference · v0.2.1</p>
+    <h1>SCRATEE Reference</h1>
     <p class="section-lede">
-      SCRATEE (Scrappy Composable Rust Automatic Term Extraction Engine) extracts exact technical identifiers
-      (CVE and standard IDs, error codes, function symbols, identifiers
-      and acronyms) from logs, Markdown, plain text and PDFs. One pure Rust core, <code>scratee-core</code>, sits behind
-      every surface on this page, so the CLI, TUI, MCP server, HTTP API and WebAssembly module return the same JSON for the
-      same input. Nothing runs remotely and nothing is uploaded.
+      SCRATEE (Scrappy Composable Rust Automatic Term Extraction Engine) is a deterministic, zero-AI Rust engine that extracts 11 kinds of technical identifiers, exact UTF-8 byte spans, and static remediation hints from logs, Markdown, plain text, and PDFs. One synchronous core (<code>scratee-core</code>) powers the CLI, TUI, MCP server, HTTP API, and WebAssembly module with identical JSON output for identical input.
     </p>
 
     <!-- ===================== Install ===================== -->
     <section id="install" aria-labelledby="h-install">
-      <h2 id="h-install">Install</h2>
-<pre class="code mono"><code><span class="c"># Cargo (Rust 1.100+): the CLI, the interactive TUI and the MCP server</span>
+      <h2 id="h-install">Install <a class="heading-anchor" href="#install" aria-label="Link to Install">#</a></h2>
+      <div class="docs-code-wrap"><pre class="code mono"><code><span class="c"># Cargo (Rust 1.100+): CLI, interactive TUI, and stdio MCP server</span>
 cargo install scratee
 cargo install scratee-tui
 cargo install scratee-mcp
@@ -80,394 +129,293 @@ cargo install scratee-mcp
 <span class="c"># macOS / Linux: prebuilt scratee + scratee-mcp into ~/.local/bin</span>
 curl -fsSL https://scratee.scrapydev20.com/install.sh | sh
 
-<span class="c"># Windows PowerShell: prebuilt, into %LOCALAPPDATA%\scratee\bin (added to your user PATH)</span>
-irm https://scratee.scrapydev20.com/install.ps1 | iex</code></pre>
+<span class="c"># Windows PowerShell: prebuilt into %LOCALAPPDATA%\scratee\bin</span>
+irm https://scratee.scrapydev20.com/install.ps1 | iex</code></pre></div>
       <p>
-        The install scripts (<a href="./install.sh">install.sh</a>, <a href="./install.ps1">install.ps1</a>) download one
-        archive from <a href="https://github.com/scrapydev20/scratee/releases" rel="noopener">GitHub Releases</a>, check it
-        against that release's <code>SHA256SUMS.txt</code>, and stop without installing anything if the checksum does not
-        match. They never ask for <code>sudo</code>.
+        Both installers (<a href="./install.sh">install.sh</a>, <a href="./install.ps1">install.ps1</a>) download the matching archive from <a href="https://github.com/scrapydev20/scratee/releases" rel="noopener">GitHub Releases</a>, verify it against <code>SHA256SUMS.txt</code>, and abort if the checksum does not match. Neither script requests <code>sudo</code>.
       </p>
       <div class="table-scroll">
         <table class="docs-table">
-          <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
+          <thead><tr><th scope="col">Environment variable</th><th scope="col">Effect</th></tr></thead>
           <tbody>
-            <tr><td><code>SCRATEE_VERSION</code></td><td>Release tag to install, such as <code>v0.2.1</code>. Default: the latest release.</td></tr>
-            <tr><td><code>SCRATEE_INSTALL_DIR</code></td><td>Install directory. Default: <code>~/.local/bin</code>, or <code>%LOCALAPPDATA%\scratee\bin</code> on Windows.</td></tr>
+            <tr><td><code>SCRATEE_VERSION</code></td><td>Pin a release tag such as <code>v0.2.1</code>. Default: latest release.</td></tr>
+            <tr><td><code>SCRATEE_INSTALL_DIR</code></td><td>Override install path. Default: <code>~/.local/bin</code> or <code>%LOCALAPPDATA%\scratee\bin</code>.</td></tr>
           </tbody>
         </table>
       </div>
-      <p>
-        Prebuilt targets: <code>x86_64-unknown-linux-gnu</code> (glibc 2.35+), <code>aarch64-apple-darwin</code>,
-        <code>x86_64-apple-darwin</code> and <code>x86_64-pc-windows-msvc</code>. Each archive is named
-        <code>scratee-&lt;target&gt;.tar.gz</code> (<code>.zip</code> on Windows) and holds both binaries plus the licenses.
-        On anything else, including musl distributions and Linux on ARM, use <code>cargo install</code>.
-      </p>
     </section>
 
     <!-- ===================== CLI ===================== -->
     <section id="cli" aria-labelledby="h-cli">
-      <h2 id="h-cli">CLI: <code>scratee</code></h2>
-<pre class="code mono"><code>scratee extract &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--focus-failures]
-                [--format &lt;auto|table|json&gt;] [--json] [--pretty] [--jsonl]
-                [--color &lt;auto|always|never&gt;] [--all-spans | --max-spans &lt;N&gt;] [-o &lt;FILE&gt;]
-scratee --version</code></pre>
+      <h2 id="h-cli">CLI: <code>scratee</code> <a class="heading-anchor" href="#cli" aria-label="Link to CLI">#</a></h2>
+      <div class="docs-code-wrap"><pre class="code mono"><code>scratee extract &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--log] [--focus-failures]
+                [--fixes] [--no-noise-filter] [--format &lt;auto|table|json&gt;] [--json]
+                [--pretty] [--jsonl] [--color &lt;auto|always|never&gt;]
+                [--all-spans | --max-spans &lt;N&gt;] [-o &lt;FILE&gt;]
+scratee --version</code></pre></div>
       <div class="table-scroll">
         <table class="docs-table">
-          <thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead>
+          <thead><tr><th scope="col">Flag</th><th scope="col">Behavior</th></tr></thead>
           <tbody>
-            <tr><td><code>&lt;PATH&gt;</code></td><td>A file, or a directory walked recursively for <code>.md</code>, <code>.mdx</code>, <code>.pdf</code> and <code>.log</code> files (any case). Files are processed in sorted path order with <code>/</code> separators, so output is identical across runs and platforms. A file passed directly with another extension, such as <code>.txt</code>, is read as UTF-8 Markdown.</td></tr>
-            <tr><td><code>--profile &lt;NAME|FILE&gt;</code></td><td><code>default-tech</code> or <code>logs</code>, or a path to a TOML profile. It then applies to every file. Default: <code>default-tech</code>, and <code>logs</code> for <code>.log</code> files.</td></tr>
-            <tr><td><code>--top-k &lt;N&gt;</code></td><td>Keep at most <code>N</code> terms per document, per PDF page and in the PDF summary. Alias: <code>--top</code>.</td></tr>
-            <tr><td><code>--focus-failures</code></td><td><code>.log</code> files only: keep failure lines plus 3 lines of context on each side.</td></tr>
-            <tr><td><code>--format &lt;auto|table|json&gt;</code></td><td><code>auto</code> (default): a compact table on a terminal, compact JSON when piped or redirected, so scripts keep working. <code>--json</code> is short for <code>--format json</code>.</td></tr>
-            <tr><td><code>--pretty</code></td><td>Pretty-print the JSON report (implies JSON). Cannot be combined with <code>--jsonl</code>.</td></tr>
-            <tr><td><code>--jsonl</code></td><td>One self-contained JSON object per document, one per line (implies JSON).</td></tr>
-            <tr><td><code>--color &lt;auto|always|never&gt;</code></td><td>Table colors. <code>auto</code> colors only on a terminal and respects <code>NO_COLOR</code> and <code>CLICOLOR_FORCE</code>. JSON is never colored.</td></tr>
-            <tr><td><code>--max-spans &lt;N&gt;</code>, <code>--all-spans</code></td><td>JSON lists at most 5 <code>spans</code> (and log <code>lines</code>) per term by default, keeps the exact <code>count</code>, and marks capped terms with <code>"spans_truncated": true</code>. Change the cap, or remove it.</td></tr>
-            <tr><td><code>-o, --output &lt;FILE&gt;</code></td><td>Write indented JSON (JSONL with <code>--jsonl</code>) to a file as UTF-8 and print one confirmation line to stderr. Use it instead of <code>&gt;</code> in Windows PowerShell 5.1, which writes UTF-16.</td></tr>
+            <tr><td><code>&lt;PATH&gt;</code></td><td>A single file or a directory walked recursively for <code>.md</code>, <code>.mdx</code>, <code>.pdf</code>, and <code>.log</code> in deterministic sorted path order with <code>/</code> separators.</td></tr>
+            <tr><td><code>--profile &lt;NAME|FILE&gt;</code></td><td><code>default-tech</code>, <code>logs</code>, or a custom TOML file. Default: <code>logs</code> for <code>.log</code>, <code>default-tech</code> otherwise.</td></tr>
+            <tr><td><code>--top-k &lt;N&gt;</code></td><td>Keep at most <code>N</code> terms per document, per PDF page, and in the PDF summary (alias: <code>--top</code>).</td></tr>
+            <tr><td><code>--log</code></td><td>Treat input files as logs using <code>scratee-log</code> and the <code>logs</code> profile even when the extension is not <code>.log</code>.</td></tr>
+            <tr><td><code>--focus-failures</code></td><td><code>.log</code> files (or <code>--log</code>): retain failure lines plus 3 lines of surrounding context on each side.</td></tr>
+            <tr><td><code>--fixes</code></td><td>Attach deduplicated deterministic remediation hints (<code>cause</code>, <code>fix</code>, <code>verify_cmd</code>) in JSON and table output.</td></tr>
+            <tr><td><code>--no-noise-filter</code></td><td>Disable <code>FilterConfig</code> to inspect raw unfiltered tokens (timestamps, UUIDs, JWTs, boilerplate).</td></tr>
+            <tr><td><code>--format &lt;auto|table|json&gt;</code></td><td><code>auto</code> prints a compact table on a TTY and compact JSON when piped. <code>--json</code> forces JSON.</td></tr>
+            <tr><td><code>--pretty</code> / <code>--jsonl</code></td><td>Indented JSON report or one JSON object per document per line (mutually exclusive).</td></tr>
+            <tr><td><code>--max-spans &lt;N&gt;</code> / <code>--all-spans</code></td><td>JSON caps <code>spans</code> and log <code>lines</code> at 5 per term by default while preserving exact <code>count</code> and setting <code>"spans_truncated": true</code>.</td></tr>
+            <tr><td><code>-o, --output &lt;FILE&gt;</code></td><td>Write indented UTF-8 JSON (or JSONL) directly to disk, avoiding Windows PowerShell 5.1 UTF-16 redirection.</td></tr>
           </tbody>
         </table>
       </div>
-<pre class="code mono"><code><span class="c"># A failed CI build: logs profile, failure windows only (a table in the terminal)</span>
-npm test 2&gt;&amp;1 | tee build.log
-scratee extract build.log --focus-failures
-
-<span class="c"># Save the result as UTF-8 JSON</span>
-scratee extract build.log --focus-failures --top-k 20 -o triage.json
-
-<span class="c"># Markdown or PDF</span>
-scratee extract docs/spec.md --top-k 10
-scratee extract whitepaper.pdf --top-k 25 --pretty
-
-<span class="c"># A docs tree for a RAG ingestion job</span>
-scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
-      <p>On a terminal the default output is a compact table, with no borders or full-screen UI (for an interactive view with highlighted source context, see <a href="#tui"><code>scratee-tui</code></a>):</p>
-<pre class="code mono"><code>scratee 0.2.1 · Android_2k.log · logs · 89 of 2000 lines · 5 terms
-
-#  term                     kind        score  count
-1  AndroidRuntimeException  error_code  0.808      3
-2  ClassCastException       error_code  0.667      1
-3  SYSTEM_INFO              identifier  0.662      6
-4  quick_settings           identifier  0.662      6
-5  UI                       acronym     0.606      6
-
-<span class="c">pass --json to pipe or -o result.json to export</span></code></pre>
-      <p>
-        The CLI does not read standard input, so save piped output to a file first. Exit codes: <code>0</code> on success
-        (also when a downstream pipe such as <code>head</code> closes early), <code>1</code> on a runtime error with an
-        <code>error:</code> line on stderr and nothing on stdout, and <code>2</code> on a usage error.
-      </p>
+      <p>Exit codes: <code>0</code> success (including broken downstream pipe), <code>1</code> runtime error on stderr, <code>2</code> usage error.</p>
     </section>
 
     <!-- ===================== TUI ===================== -->
     <section id="tui" aria-labelledby="h-tui">
-      <h2 id="h-tui">TUI: <code>scratee-tui</code></h2>
+      <h2 id="h-tui">TUI: <code>scratee-tui</code> <a class="heading-anchor" href="#tui" aria-label="Link to TUI">#</a></h2>
       <p>
-        An interactive terminal explorer that puts ranked terms on the left and highlighted source context on the right.
-        It calls the same <code>scratee-core</code>, <code>scratee-log</code> and <code>scratee-pdf</code> libraries as the CLI,
-        keeps the normalized source text so every highlight matches its exact UTF-8 byte span, and makes no network calls.
+        An interactive terminal explorer showing ranked terms beside highlighted source context with exact UTF-8 span slicing and optional passing-run baseline diffs.
       </p>
-<pre class="code mono"><code>scratee-tui &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--focus-failures]
-            [--baseline &lt;FILE&gt;] [--max-mb &lt;N&gt;] [--color &lt;auto|always|never&gt;]</code></pre>
-      <div class="table-scroll">
-        <table class="docs-table">
-          <thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead>
-          <tbody>
-            <tr><td><code>&lt;PATH&gt;</code></td><td>A single file to inspect (<code>.md</code>, <code>.mdx</code>, <code>.markdown</code>, <code>.log</code>, <code>.pdf</code>, or plain text).</td></tr>
-            <tr><td><code>--profile &lt;NAME|FILE&gt;</code></td><td><code>default-tech</code> or <code>logs</code>, or a path to a TOML profile. Default: <code>logs</code> for <code>.log</code>, <code>default-tech</code> otherwise.</td></tr>
-            <tr><td><code>--top-k &lt;N&gt;</code></td><td>Keep at most <code>N</code> terms.</td></tr>
-            <tr><td><code>--focus-failures</code></td><td>Start with failure-window filtering on (<code>.log</code> only). Toggle live with <code>f</code>.</td></tr>
-            <tr><td><code>--baseline &lt;FILE&gt;</code></td><td>Compare against a passing run: terms the baseline never mentions are marked <code>new</code>; press <code>b</code> to show only new terms.</td></tr>
-            <tr><td><code>--max-mb &lt;N&gt;</code></td><td>Refuse files larger than <code>N</code> MiB before reading. Default <code>64</code>; <code>0</code> removes the limit.</td></tr>
-            <tr><td><code>--color &lt;auto|always|never&gt;</code></td><td>Follows the CLI rules (<code>NO_COLOR</code> and <code>CLICOLOR_FORCE</code>). With color off, bold, dim, reverse video and underline carry the hierarchy.</td></tr>
-          </tbody>
-        </table>
-      </div>
-<pre class="code mono"><code><span class="c"># Inspect a failed CI build interactively</span>
-scratee-tui build.log --focus-failures
-
-<span class="c"># Highlight only terms that were absent from a passing run</span>
-scratee-tui failing.log --baseline passing.log
-
-<span class="c"># Browse a Markdown spec or PDF whitepaper</span>
-scratee-tui whitepaper.pdf --top-k 50</code></pre>
+      <div class="docs-code-wrap"><pre class="code mono"><code>scratee-tui &lt;PATH&gt; [--profile &lt;NAME|FILE&gt;] [--top-k &lt;N&gt;] [--focus-failures]
+            [--baseline &lt;FILE&gt;] [--max-mb &lt;N&gt;] [--color &lt;auto|always|never&gt;]</code></pre></div>
       <div class="table-scroll">
         <table class="docs-table">
           <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
           <tbody>
-            <tr><td><code>j</code> / <code>k</code>, <code>↑</code> / <code>↓</code>, <code>g</code> / <code>G</code></td><td>Move term selection (<code>PageDown</code> / <code>PageUp</code> jump 10 rows; <code>Home</code> / <code>End</code> jump to ends).</td></tr>
-            <tr><td><code>n</code> / <code>N</code>, <code>→</code> / <code>←</code></td><td>Cycle to the next or previous occurrence of the selected term in the source pane.</td></tr>
-            <tr><td><code>/</code></td><td>Filter terms by case-insensitive substring as you type (<code>Enter</code> keeps, <code>Esc</code> clears).</td></tr>
-            <tr><td><code>1</code> – <code>6</code></td><td>Hide or show a term kind (<code>1</code> <code>cve_id</code>, <code>2</code> <code>standard_id</code>, <code>3</code> <code>error_code</code>, <code>4</code> <code>function_symbol</code>, <code>5</code> <code>identifier</code>, <code>6</code> <code>acronym</code>).</td></tr>
-            <tr><td><code>b</code></td><td>Show only terms new since <code>--baseline</code>, or show all terms again.</td></tr>
-            <tr><td><code>s</code></td><td>Cycle sort order: score (rank), count, first appearance.</td></tr>
-            <tr><td><code>J</code> / <code>K</code>, <code>Ctrl-d</code> / <code>Ctrl-u</code></td><td>Scroll the source pane by line or half-page.</td></tr>
-            <tr><td><code>Enter</code></td><td>Toggle full-screen source view (<code>Enter</code> or <code>Esc</code> returns).</td></tr>
-            <tr><td><code>f</code></td><td>Toggle <code>--focus-failures</code> and re-extract (<code>.log</code> files only).</td></tr>
-            <tr><td><code>e</code></td><td>Export the currently listed terms (with active filter, kind toggles and baseline metadata, uncapped spans) as UTF-8 JSON to <code>&lt;input_stem&gt;.scratee.json</code>.</td></tr>
-            <tr><td><code>?</code>, <code>q</code>, <code>Esc</code></td><td><code>?</code> shows all keys; <code>Esc</code> backs out one step at a time; <code>q</code> or <code>Ctrl-C</code> quits and restores the terminal.</td></tr>
+            <tr><td><code>j</code>/<code>k</code>, <code>g</code>/<code>G</code></td><td>Move term selection (<code>PageUp</code>/<code>PageDown</code> jump 10 rows).</td></tr>
+            <tr><td><code>n</code>/<code>N</code>, <code>→</code>/<code>←</code></td><td>Cycle next or previous hit in the highlighted source pane.</td></tr>
+            <tr><td><code>/</code></td><td>Live case-insensitive substring filter (<code>Enter</code> keeps, <code>Esc</code> clears).</td></tr>
+            <tr><td><code>b</code> / <code>f</code> / <code>s</code></td><td>Toggle baseline new-only terms (<code>--baseline</code>), toggle <code>focus_failures</code>, or cycle sort order.</td></tr>
+            <tr><td><code>e</code> / <code>Enter</code> / <code>?</code></td><td>Export filtered terms as uncapped UTF-8 JSON (<code>&lt;stem&gt;.scratee.json</code>), expand source full-screen, or show help.</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
+    <!-- ===================== 11 Term Kinds & Profiles ===================== -->
+    <section id="kinds" aria-labelledby="h-kinds">
+      <h2 id="h-kinds">11 Term kinds &amp; profiles <a class="heading-anchor" href="#kinds" aria-label="Link to Term kinds">#</a></h2>
+      <p>
+        Each candidate token is evaluated against <strong>11 matchers in strict precedence order</strong>; the first match wins, preventing overlapping labels on the same span.
+      </p>
+      <div class="table-scroll">
+        <table class="docs-table">
+          <thead><tr><th scope="col">Order</th><th scope="col">Kind</th><th scope="col">Examples</th></tr></thead>
+          <tbody>
+            <tr><td class="tnum">1</td><td><span class="kind kind-cve_id">cve_id</span></td><td><code>CVE-2026-18421</code>, <code>CWE-79</code>, <code>GHSA-jfh8-c2jp-5v3q</code>, <code>OSV-2023-1234</code>, <code>RUSTSEC-2024-0384</code></td></tr>
+            <tr><td class="tnum">2</td><td><span class="kind kind-standard_id">standard_id</span></td><td><code>EIP-1559</code>, <code>ERC-20</code>, <code>RFC-9110</code>, <code>RFC 9110</code>, <code>PKCS#11</code></td></tr>
+            <tr><td class="tnum">3</td><td><span class="kind kind-error_code">error_code</span></td><td><code>ERR_CONNECTION_RESET</code>, <code>ECONNREFUSED</code>, <code>E0382</code>, <code>SIGKILL</code>, <code>TS2322</code>, <code>SQLSTATE 23505</code>, <code>ORA-00942</code>, <code>exitCode=137</code>, <code>502</code></td></tr>
+            <tr><td class="tnum">4</td><td><span class="kind kind-infra_state">infra_state</span></td><td><code>CrashLoopBackOff</code>, <code>ImagePullBackOff</code>, <code>OOMKilled</code>, <code>FailedScheduling</code>, <code>CreateContainerConfigError</code>, <code>NodeNotReady</code>, <code>Evicted</code></td></tr>
+            <tr><td class="tnum">5</td><td><span class="kind kind-protocol">protocol</span></td><td><code>TLSv1.3</code>, <code>mTLS</code>, <code>QUIC</code>, <code>gRPC</code>, <code>HTTP/2.0</code>, <code>HTTP/3</code>, <code>BGP</code>, <code>DNSSEC</code></td></tr>
+            <tr><td class="tnum">6</td><td><span class="kind kind-function_symbol">function_symbol</span></td><td><code>parseFlow()</code>, <code>std::mem::drop</code>, <code>tokio::sync::RwLock</code>, <code>psycopg2.errors.UniqueViolation</code></td></tr>
+            <tr><td class="tnum">7</td><td><span class="kind kind-config_key">config_key</span></td><td><code>net.ipv4.tcp_keepalive_time</code>, <code>@org/pkg</code></td></tr>
+            <tr><td class="tnum">8</td><td><span class="kind kind-cli_flag">cli_flag</span></td><td><code>--release</code>, <code>--locked</code>, <code>-Xmx4g</code></td></tr>
+            <tr><td class="tnum">9</td><td><span class="kind kind-identifier">identifier</span></td><td><code>state_root</code>, <code>maxRetryCount</code>, <code>payment-worker</code>, <code>fsync</code></td></tr>
+            <tr><td class="tnum">10</td><td><span class="kind kind-acronym">acronym</span></td><td><code>RAG</code>, <code>BM25</code>, <code>TLS</code>, <code>2FA</code>, and dotted forms (<code>R.A.M.</code> merges with <code>RAM</code>)</td></tr>
+            <tr><td class="tnum">11</td><td><span class="kind kind-technical_phrase">technical_phrase</span></td><td><code>connection pool</code>, <code>upstream timed out</code>, <code>WAL segment</code>, <code>No space left on device</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Two profiles ship embedded: <code>default-tech</code> (documents) and <code>logs</code> (CI/platform logs). Customize weights, context boosts, stopwords, and extra error rules by copying a TOML file from <a href="https://github.com/scrapydev20/scratee/tree/main/crates/scratee-core/profiles" rel="noopener">crates/scratee-core/profiles</a> and passing <code>--profile path/to/custom.toml</code>.
+      </p>
+    </section>
+
+    <!-- ===================== FilterConfig ===================== -->
+    <section id="filters" aria-labelledby="h-filters">
+      <h2 id="h-filters">Noise filtering (<code>FilterConfig</code>) <a class="heading-anchor" href="#filters" aria-label="Link to Noise filtering">#</a></h2>
+      <p>
+        <code>scratee-core</code> applies a pure, linear-time <code>FilterConfig</code> policy by default to suppress high-cardinality log and document noise before scoring. Test every toggle live in the <a href="./wasm.html#lab-filters">WASM FilterConfig Lab</a>.
+      </p>
+      <div class="table-scroll">
+        <table class="docs-table">
+          <thead><tr><th scope="col">Field</th><th scope="col">Default</th><th scope="col">What it filters or normalizes</th></tr></thead>
+          <tbody>
+            <tr><td><code>enabled</code></td><td><code>true</code></td><td>Master switch. Set to <code>false</code> to bypass all filters and inspect raw tokens.</td></tr>
+            <tr><td><code>filter_temporal_and_metrics</code></td><td><code>true</code></td><td>ISO-8601/RFC 3339 timestamps, dates, epoch times, durations (<code>1.4ms</code>), sizes (<code>45.2MB</code>), and percentages (<code>99.9%</code>).</td></tr>
+            <tr><td><code>filter_ephemeral_ids</code></td><td><code>true</code></td><td>UUIDs, ULIDs, trace/span/container IDs, bare Git SHAs, JWTs (<code>eyJ...</code>), Base64 blobs, memory addresses (<code>0x55a9...</code>), and URL query tokens.</td></tr>
+            <tr><td><code>filter_high_entropy</code></td><td><code>true</code></td><td>Random-looking alphanumeric tokens rejected via Shannon entropy and character-class transitions unless allowlisted.</td></tr>
+            <tr><td><code>normalize_k8s_pod_suffixes</code></td><td><code>true</code></td><td>Canonicalizes dynamic ReplicaSet/Pod hashes back to their workload prefix (<code>payment-worker-7f9b8c6d5-x9k2p</code> → <code>payment-worker</code>) with exact byte spans.</td></tr>
+            <tr><td><code>filter_boilerplate</code></td><td><code>true</code></td><td>Standalone log levels (<code>INFO</code>, <code>WARN</code>), isolated HTTP verbs (<code>GET</code>, <code>POST</code>), routine probes (<code>/healthz</code>, <code>/readyz</code>), and generic words.</td></tr>
+            <tr><td><code>include_network_addresses</code></td><td><code>false</code></td><td>When <code>false</code> (default), bare IP addresses, MAC addresses, and <code>ip:port</code> tokens are filtered out.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== Remediations ===================== -->
+    <section id="remediations" aria-labelledby="h-remediations">
+      <h2 id="h-remediations">Deterministic remediations <a class="heading-anchor" href="#remediations" aria-label="Link to Deterministic remediations">#</a></h2>
+      <p>
+        <code>scratee-core</code> embeds a compile-time static catalog mapping recognized error codes, Kubernetes workload states, POSIX/filesystem errors, PostgreSQL <code>SQLSTATE</code> codes, and HTTP failures to actionable <code>RemediationHint</code> records with zero I/O, zero inference, and zero allocations.
+      </p>
+      <div class="docs-code-wrap"><pre class="code mono"><code><span class="c">// lookup_remediation("OOMKilled", "infra_state")</span>
+{
+  "cause": "Container exceeded its memory limit and was killed by the kernel OOM killer.",
+  "fix": "Raise the pod memory limit or profile heap usage to fix memory leaks. Verify container memory requests match peak workload.",
+  "verify_cmd": "kubectl describe pod &lt;pod&gt; | grep -A3 -i oom"
+}</code></pre></div>
+      <p>
+        In Rust, call <code>scratee_core::lookup_remediation(term, kind)</code> or <code>collect_remediations(...)</code>. In WebAssembly, pass <code>includeFixes = true</code> to <code>extract_with_options</code> / <code>extract_log_with_options</code> or call <code>lookup_remediation(term, kind)</code> directly. Try it live in the <a href="./wasm.html#lab-remediations">WASM Remediation Explorer</a>.
+      </p>
+    </section>
+
     <!-- ===================== Output ===================== -->
     <section id="output" aria-labelledby="h-output">
-      <h2 id="h-output">Output</h2>
-      <p>JSON output (piped, <code>--json</code>, <code>--pretty</code> or <code>-o</code>) is one report. Each entry in <code>documents</code> depends on the file type. For <code>scratee extract fixtures/sample-doc.md --top-k 3 --pretty</code>, trimmed to the third term:</p>
-<pre class="code mono"><code>{
+      <h2 id="h-output">JSON output schema <a class="heading-anchor" href="#output" aria-label="Link to JSON output schema">#</a></h2>
+      <div class="docs-code-wrap"><pre class="code mono"><code>{
   "engine_version": "0.2.1",
   "profile": "default-tech",
-  "files_processed": 1,
-  "documents": [
+  "input_bytes": 1148,
+  "terms": [
     {
-      "path": "fixtures/sample-doc.md",
-      "input_bytes": 1148,
-      "terms": [
-        <span class="c">// ...two higher-ranked terms...</span>
-        {
-          "term": "CVE-2026-18421",
-          "normalized": "cve-2026-18421",
-          "kind": "cve_id",
-          "score": 0.454545,
-          "count": 1,
-          "spans": [{ "start": 161, "end": 175 }]
-        }
-      ],
-      "metadata_tags": ["rag", "max_retry_count", "cve-2026-18421"]
+      "term": "CVE-2026-18421",
+      "normalized": "cve-2026-18421",
+      "kind": "cve_id",
+      "score": 0.454545,
+      "signal_score": 0.95,
+      "count": 1,
+      "spans": [{ "start": 161, "end": 175 }]
     }
-  ]
-}</code></pre>
+  ],
+  "metadata_tags": ["cve-2026-18421"]
+}</code></pre></div>
       <ul>
-        <li><code>terms</code> are sorted by <code>score</code> (in <code>[0, 1]</code>) descending, then <code>term</code>, then <code>kind</code>.</li>
-        <li><code>spans</code> are UTF-8 byte offsets, end exclusive. For Markdown and text, <code>input[start..end]</code> is the term on the original bytes, including after multi-byte characters.</li>
-        <li>Each term lists at most its first 5 <code>spans</code> unless you pass <code>--all-spans</code>; <code>count</code> stays exact, and a capped term carries <code>"spans_truncated": true</code>.</li>
-        <li><code>metadata_tags</code> are the deduplicated <code>normalized</code> values in rank order, ready for search filters.</li>
-        <li>The top-level <code>profile</code> is the profile every document used (<code>logs</code> for a single <code>.log</code> file), or <code>"mixed"</code> when a run mixes profiles; a document only carries its own <code>profile</code> when it differs.</li>
-        <li>A <strong>log</strong> document adds <code>"format": "log"</code>, <code>total_lines</code>, <code>processed_lines</code>, <code>json_lines_detected</code>, <code>ansi_stripped</code> and <code>normalized_bytes</code>, and each term lists its 1-indexed input <code>lines</code>.</li>
-        <li>A <strong>PDF</strong> document adds <code>"format": "pdf"</code>, <code>total_pages</code>, <code>pages_with_text</code>, <code>is_likely_scanned</code>, <code>warnings</code>, summary terms with <code>pages</code> instead of spans, and <code>pages[]</code> with per-page terms and spans.</li>
+        <li><code>score</code> is the document-normalized rank score in <code>[0, 1]</code>; <code>signal_score</code> is the deterministic intrinsic specificity score in <code>[0, 1]</code> based on <code>TermKind</code> and structural shape.</li>
+        <li><code>terms</code> are sorted deterministically by <code>score</code> descending, then <code>term</code> ascending, then <code>kind</code> precedence.</li>
+        <li><code>spans</code> are half-open UTF-8 byte ranges <code>[start, end)</code> into the unmodified input for Markdown/text, or into the normalized text for logs and PDFs.</li>
+        <li>Log results include <code>format: "log"</code>, <code>total_lines</code>, <code>processed_lines</code>, <code>json_lines_detected</code>, <code>ansi_stripped</code>, <code>normalized_bytes</code>, and 1-indexed <code>lines[]</code> per term.</li>
+        <li>PDF results include <code>format: "pdf"</code>, <code>total_pages</code>, <code>pages_with_text</code>, <code>is_likely_scanned</code>, <code>warnings[]</code>, per-page results, and summary terms carrying <code>pages[]</code>.</li>
       </ul>
     </section>
 
     <!-- ===================== Logs ===================== -->
     <section id="logs" aria-labelledby="h-logs">
-      <h2 id="h-logs">Logs (<code>scratee-log</code>)</h2>
-      <p>Every log line is normalized before extraction, and spans index the normalized text:</p>
+      <h2 id="h-logs">Logs (<code>scratee-log</code>) <a class="heading-anchor" href="#logs" aria-label="Link to Logs">#</a></h2>
       <ul>
-        <li>ANSI escape sequences (colors, cursor moves, OSC hyperlinks) and control characters are removed.</li>
-        <li>Syslog framing (<code>Dec 24 06:55:46 LabSZ sshd[24200]:</code>) and Android logcat framing (<code>03-17 16:13:45.466 1702 17632 W ActivityManager:</code>) are stripped, so host names and component tags never become terms.</li>
-        <li>A line that is a JSON object (Splunk, Cloudflare, Vercel, Datadog, Docker NDJSON) is replaced by its payload values (<code>message</code>, <code>msg</code>, <code>error</code>, <code>stack</code>, <code>exception</code>, <code>reason</code>, <code>level</code>, <code>code</code> and similar), so keys such as <code>trace_id</code> never become terms.</li>
-        <li>URLs, ISO-8601 and syslog timestamps, UUIDs, Cloudflare Ray IDs and long hex strings such as commit SHAs become spaces.</li>
-        <li>Qualified names are split: <code>java.lang.NullPointerException</code> yields <code>NullPointerException</code>.</li>
-        <li>Invalid UTF-8 is replaced with <code>U+FFFD</code> instead of failing.</li>
+        <li>Removes ANSI/OSC escape sequences, control characters, syslog prefixes, and Android logcat headers before extraction.</li>
+        <li>Unwraps single-line JSON/NDJSON log drains (Vercel, Cloudflare, Splunk, Datadog, Docker) down to payload values (<code>message</code>, <code>error</code>, <code>stack</code>, <code>exception</code>, <code>reason</code>, <code>level</code>, <code>code</code>) so JSON keys never leak into extracted terms.</li>
+        <li><code>focus_failures</code> keeps lines containing failure markers (<code>error</code>, <code>fatal</code>, <code>panic</code>, <code>exception</code>, <code>oom</code>, <code>killed</code>, <code>timeout</code>, <code>exit code</code>, Android <code>E</code>/<code>F</code>) plus 3 lines of context on either side while ignoring benign init messages ending in <code>done</code>/<code>ready</code>.</li>
+        <li>Boosts error codes, CVEs, and failure-line terms above repetitive surrounding context noise.</li>
       </ul>
-      <p>
-        <code>--focus-failures</code> (<code>focus_failures</code> in the API, MCP and WASM) keeps failure lines plus 3
-        lines on each side. A failure line has an Android logcat <code>E</code> or <code>F</code> severity, or contains
-        <code>error</code>, <code>fatal</code>, <code>panic</code>, <code>exception</code>, <code>fail</code>,
-        <code>crashed</code>, <code>exited abnormally</code>, <code>alert</code>, <code>oom</code>,
-        <code>reset by peer</code>, <code>killed</code>, <code>timeout</code>, <code>errno</code>,
-        <code>exit code</code>, <code>traceback</code> or similar markers (case-insensitive). Init lines such as
-        <code>SIMD FPU exception support... done.</code> do not count. A log with no failures then has no terms.
-      </p>
-      <p>
-        Ranking favors the root cause: error codes and CVE IDs, and terms on failure lines, rank above identifiers
-        that only repeat in the surrounding context, and identifiers on more than 80% of the lines sink to the
-        bottom. A single <code>ERR_DATA_INSERT</code> or <code>ClassCastException</code> outranks
-        <code>TIME_TICK</code> or <code>oldVal</code> noise.
-      </p>
     </section>
 
     <!-- ===================== PDF ===================== -->
     <section id="pdf" aria-labelledby="h-pdf">
-      <h2 id="h-pdf">PDFs (<code>scratee-pdf</code>)</h2>
+      <h2 id="h-pdf">PDFs (<code>scratee-pdf</code>) <a class="heading-anchor" href="#pdf" aria-label="Link to PDFs">#</a></h2>
       <ul>
-        <li>Page text is read with the pure-Rust <code>lopdf</code> parser and extracted page by page. Line endings are normalized, control characters removed, and identifiers wrapped after <code>-</code> or <code>_</code> are rejoined (<code>CVE-2026-</code> + <code>18421</code>).</li>
-        <li>LaTeX small caps split by text extraction (<code>O NGARO</code>, <code>L ISKOV</code>, <code>E UROSYS</code> in USENIX and ACM bibliographies) are rejoined into <code>Ongaro</code>, <code>Liskov</code>, <code>Eurosys</code>, so they never rank as acronyms, while <code>A TCP</code> and <code>I O</code> stay as they are.</li>
-        <li>A PDF with no extractable text is not an error: it reports <code>"is_likely_scanned": true</code> and a warning. There is no OCR.</li>
-        <li>Password-protected, corrupted and non-PDF files fail with a one-line error. PDFs with only an owner password are read.</li>
-        <li>Work is bounded: 256 MiB of decompressed content and 10,000 pages per document in the CLI and library, and 64 MiB in the HTTP API and WebAssembly.</li>
-        <li>Text in Form XObjects and annotations is not read.</li>
+        <li>Pure-Rust content-stream walker built on <code>lopdf</code> with zero C dependencies.</li>
+        <li>Rejoins hyphen/underscore-wrapped identifiers (<code>CVE-2026-</code> + <code>18421</code>) and split LaTeX small caps (<code>O NGARO</code> → <code>Ongaro</code>).</li>
+        <li>Reports image-only scans as <code>"is_likely_scanned": true</code> instead of failing or guessing; password-protected PDFs fail cleanly.</li>
+        <li>Enforces bounded decompression budgets: 256 MiB / 10,000 pages in CLI/library, and 64 MiB in HTTP API and WebAssembly.</li>
       </ul>
-    </section>
-
-    <!-- ===================== Kinds & profiles ===================== -->
-    <section id="kinds" aria-labelledby="h-kinds">
-      <h2 id="h-kinds">Term kinds &amp; profiles</h2>
-      <p>Each token is tested against six matchers in this order, and the first match wins:</p>
-      <div class="table-scroll">
-        <table class="docs-table">
-          <thead><tr><th scope="col">Kind</th><th scope="col">Examples</th></tr></thead>
-          <tbody>
-            <tr><td><span class="kind kind-cve_id">cve_id</span></td><td><code>CVE-2026-18421</code>, <code>CWE-79</code>, <code>GHSA-jfh8-c2jp-5v3q</code></td></tr>
-            <tr><td><span class="kind kind-standard_id">standard_id</span></td><td><code>EIP-1559</code>, <code>ERC-20</code>, <code>RFC-9110</code> (standards, never vulnerabilities)</td></tr>
-            <tr><td><span class="kind kind-error_code">error_code</span></td><td><code>E0382</code>, <code>ERR_CONNECTION_RESET</code>, <code>HTTP_429</code>, <code>ECONNREFUSED</code>; with <code>logs</code> also <code>SIGKILL</code>, <code>OOMKilled</code>, <code>TS2322</code>, <code>TypeError</code></td></tr>
-            <tr><td><span class="kind kind-function_symbol">function_symbol</span></td><td><code>parseFlow()</code>, <code>pkg.method()</code>, <code>std::mem::drop</code></td></tr>
-            <tr><td><span class="kind kind-identifier">identifier</span></td><td><code>snake_case</code>, <code>camelCase</code>, <code>PascalCase</code>, <code>SCREAMING_SNAKE_CASE</code></td></tr>
-            <tr><td><span class="kind kind-acronym">acronym</span></td><td><code>RAG</code>, <code>BM25</code>, <code>TLS</code>, <code>2FA</code> (2 to 6 uppercase letters or digits, minus stopwords such as <code>FILTER</code>, <code>STATUS</code> and Roman numerals), and dotted <code>R.A.M.</code>, which merges with <code>RAM</code></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Two profiles are embedded: <code>default-tech</code> for documents and <code>logs</code> for logs. They set kind
-        weights, context boosts (headings and code score higher than prose), limits, stopwords and extra error codes. Copy
-        one from
-        <a href="https://github.com/scrapydev20/scratee/tree/main/crates/scratee-core/profiles" rel="noopener">crates/scratee-core/profiles</a>,
-        edit it, and pass the file with <code>--profile</code>.
-      </p>
     </section>
 
     <!-- ===================== MCP ===================== -->
     <section id="mcp" aria-labelledby="h-mcp">
-      <h2 id="h-mcp">MCP server: <code>scratee-mcp</code></h2>
-      <p>
-        A local Model Context Protocol server over <code>stdio</code> for Claude Code, Cursor and other agents. It writes only
-        JSON-RPC to stdout, keeps no state and no logs, and never puts document text, paths or terms in its errors.
-      </p>
-<pre class="code mono"><code><span class="c"># Claude Code</span>
-claude mcp add scratee -- "$(which scratee-mcp)"
+      <h2 id="h-mcp">MCP server: <code>scratee-mcp</code> <a class="heading-anchor" href="#mcp" aria-label="Link to MCP">#</a></h2>
+      <div class="docs-code-wrap"><pre class="code mono"><code>claude mcp add scratee -- "$(which scratee-mcp)"
 
-<span class="c"># .mcp.json (Claude Code) or .cursor/mcp.json (Cursor): use the absolute path</span>
+<span class="c"># .mcp.json (Claude Code) or .cursor/mcp.json (Cursor)</span>
 {
   "mcpServers": {
-    "scratee": { "command": "/home/you/.local/bin/scratee-mcp", "args": [] }
+    "scratee": { "command": "/absolute/path/to/scratee-mcp", "args": [] }
   }
-}</code></pre>
+}</code></pre></div>
       <div class="table-scroll">
         <table class="docs-table">
           <thead><tr><th scope="col">Tool</th><th scope="col">Arguments</th><th scope="col">Returns</th></tr></thead>
           <tbody>
-            <tr><td><code>extract_text</code></td><td><code>text</code> (up to 2 MiB), <code>top_k?</code>, <code>all_spans?</code></td><td>An extraction result for Markdown or text</td></tr>
-            <tr><td><code>extract_file</code></td><td><code>path</code>, <code>top_k?</code>, <code>focus_failures?</code>, <code>all_spans?</code></td><td><code>.md</code>/<code>.mdx</code>/<code>.txt</code> up to 2 MiB, <code>.pdf</code> up to 10 MiB, <code>.log</code> up to 5 MiB (<code>logs</code> profile)</td></tr>
+            <tr><td><code>extract_text</code></td><td><code>text</code> (≤ 2 MiB), <code>top_k?</code>, <code>all_spans?</code>, <code>include_fixes?</code></td><td>Extraction result for Markdown or plain text (plus optional <code>remediations</code>)</td></tr>
+            <tr><td><code>extract_file</code></td><td><code>path</code>, <code>top_k?</code>, <code>focus_failures?</code>, <code>all_spans?</code>, <code>include_fixes?</code></td><td><code>.md</code>/<code>.mdx</code>/<code>.txt</code> ≤ 2 MiB, <code>.log</code> ≤ 5 MiB, <code>.pdf</code> ≤ 10 MiB</td></tr>
             <tr><td><code>engine_info</code></td><td>none</td><td><code>engine_version</code>, <code>profile</code>, <code>log_profile</code>, <code>supported_extensions</code></td></tr>
           </tbody>
         </table>
       </div>
-      <p>Bad input returns a JSON-RPC <code>-32602</code> error and the server keeps running. Relative paths resolve against the server's working directory, so prefer absolute paths.</p>
     </section>
 
     <!-- ===================== HTTP API ===================== -->
     <section id="api" aria-labelledby="h-api">
-      <h2 id="h-api">HTTP API: <code>scratee-api</code></h2>
-      <p>
-        A thin, stateless Axum server, shipped as a container image built from the repository's <code>Dockerfile</code>
-        (it is not published to crates.io). It binds <code>0.0.0.0:${PORT:-3000}</code>, shuts down gracefully on Ctrl+C
-        or SIGTERM, and never logs request bodies or extracted terms.
-      </p>
-<pre class="code mono"><code>git clone https://github.com/scrapydev20/scratee &amp;&amp; cd scratee
-docker build -t scratee-api . &amp;&amp; docker run --rm -p 3000:3000 scratee-api
-<span class="c"># or: cargo run --release -p scratee-api</span>
+      <h2 id="h-api">HTTP API: <code>scratee-api</code> <a class="heading-anchor" href="#api" aria-label="Link to HTTP API">#</a></h2>
+      <div class="docs-code-wrap"><pre class="code mono"><code>docker build -t scratee-api . &amp;&amp; docker run --rm -p 3000:3000 scratee-api
 
-curl -s localhost:3000/v1/extract -H 'content-type: application/json' \
-  -d '{"text": "Patch CVE-2024-3094 before the EIP-1559 rollout.", "top_k": 25}'</code></pre>
+curl -s localhost:3000/v1/extract/log -H 'content-type: application/json' \
+  -d '{"text": "ERROR upstream ERR_CONNECTION_RESET", "top_k": 10, "focus_failures": true}'</code></pre></div>
       <div class="table-scroll">
         <table class="docs-table">
-          <thead><tr><th scope="col">Route</th><th scope="col">Request</th><th scope="col">Response</th><th scope="col">Body limit</th></tr></thead>
+          <thead><tr><th scope="col">Route</th><th scope="col">Request</th><th scope="col">Limit</th></tr></thead>
           <tbody>
-            <tr><td><code>GET /health</code></td><td>none</td><td><code>{"status":"ok","version":"0.2.1"}</code></td><td>none</td></tr>
-            <tr><td><code>POST /v1/extract</code></td><td>JSON <code>{ "text", "top_k"? }</code></td><td>Extraction result (<code>default-tech</code>)</td><td>2 MiB</td></tr>
-            <tr><td><code>POST /v1/extract/log</code></td><td>JSON <code>{ "text", "top_k"?, "focus_failures"? }</code></td><td>Log result (<code>logs</code>)</td><td>5 MiB</td></tr>
-            <tr><td><code>POST /v1/extract/pdf?top_k=N</code></td><td>Raw bytes, <code>application/pdf</code> or <code>application/octet-stream</code></td><td>PDF result</td><td>10 MiB</td></tr>
+            <tr><td><code>GET /health</code></td><td>None → <code>{"status":"ok","version":"0.2.1"}</code></td><td>None</td></tr>
+            <tr><td><code>POST /v1/extract</code></td><td>JSON <code>{ "text", "top_k"?, "include_fixes"? }</code></td><td>2 MiB</td></tr>
+            <tr><td><code>POST /v1/extract/log</code></td><td>JSON <code>{ "text", "top_k"?, "focus_failures"?, "include_fixes"? }</code></td><td>5 MiB</td></tr>
+            <tr><td><code>POST /v1/extract/pdf?top_k=N</code></td><td>Raw <code>application/pdf</code> or <code>application/octet-stream</code></td><td>10 MiB</td></tr>
           </tbody>
         </table>
       </div>
-      <p>
-        Errors are JSON <code>{ "error": "..." }</code>: 400 for malformed requests and corrupted PDFs, 413 for an oversized
-        body, 415 for a wrong content type, and 422 for invalid fields, password-protected PDFs and PDFs over the
-        decompression or page limits. There is no authentication or rate limiting: put it behind your own gateway if you
-        expose it.
-      </p>
+      <p>Never logs request bodies or extracted terms. Ships without built-in authentication, so place it behind your own reverse proxy or gateway.</p>
     </section>
 
-    <!-- ===================== WASM ===================== -->
+    <!-- ===================== WASM Overview ===================== -->
     <section id="wasm" aria-labelledby="h-wasm">
-      <h2 id="h-wasm">WebAssembly: <code>scratee-wasm</code></h2>
+      <h2 id="h-wasm">WebAssembly: <code>scratee-wasm</code> <a class="heading-anchor" href="#wasm" aria-label="Link to WebAssembly">#</a></h2>
       <p>
-        The ES module behind the <a href="./#playground">playground</a> and the VS Code extension. Build it with
-        <code>wasm-pack build crates/scratee-wasm --target web --release</code> (it is not published to crates.io) and serve
-        the <code>.js</code> and <code>.wasm</code> files from the same folder over http.
+        <code>scratee-wasm</code> compiles <code>scratee-core</code>, <code>scratee-log</code>, and <code>scratee-pdf</code> to <code>wasm32-unknown-unknown</code> via <code>wasm-bindgen</code> and exports all 11 JS/TS functions, including <code>extract_with_options</code>, <code>extract_log_with_options</code>, <code>lookup_remediation</code>, <code>default_filter_config</code>, and <code>term_kinds</code>.
       </p>
-<pre class="code mono"><code>import init, { extract, extract_pdf, extract_log, normalize_log, version } from './scratee_wasm.js';
-await init();
-
-extract(markdownText, 25);                 <span class="c">// extraction result, default-tech profile</span>
-extract_log(ciLogText, 25, true);          <span class="c">// log result, logs profile, focus_failures on</span>
-normalize_log(ciLogText, true);            <span class="c">// the normalized text that extract_log's spans index</span>
-extract_pdf(new Uint8Array(buffer), 25);   <span class="c">// PDF result; throws on invalid or encrypted PDFs</span>
-version();                                 <span class="c">// "0.2.1"</span></code></pre>
-      <p>
-        Pass <code>undefined</code> for <code>topK</code> to keep every term. Spans are UTF-8 byte offsets, not JavaScript
-        string indexes: slice <code>new TextEncoder().encode(text)</code> and decode each piece, or characters such as
-        <code>é</code> and <code>→</code> will shift your highlights.
-      </p>
+      <div class="callout">
+        <strong>Looking for full WASM integration docs?</strong> Open the dedicated <a href="./wasm.html">WebAssembly Guide &amp; Interactive Labs</a> for the complete export table, TypeScript definitions, Web Worker recipe, strict CSP headers, and live browser demos.
+      </div>
     </section>
 
-    <!-- ===================== Crates ===================== -->
+    <!-- ===================== Rust Crates ===================== -->
     <section id="crates" aria-labelledby="h-crates">
-      <h2 id="h-crates">Rust crates</h2>
+      <h2 id="h-crates">Rust crates <a class="heading-anchor" href="#crates" aria-label="Link to Rust crates">#</a></h2>
       <div class="table-scroll">
         <table class="docs-table">
-          <thead><tr><th scope="col">Crate</th><th scope="col">Get it</th><th scope="col">Role</th></tr></thead>
+          <thead><tr><th scope="col">Crate</th><th scope="col">Install</th><th scope="col">Downloads</th><th scope="col">Role</th></tr></thead>
           <tbody>
-            <tr><td><code>scratee-core</code></td><td><code>cargo add scratee-core</code></td><td>The engine: tokenizer, six matchers, scoring, spans. Synchronous, no I/O, network or logging.</td></tr>
-            <tr><td><code>scratee-log</code></td><td><code>cargo add scratee-log</code></td><td>Log normalization and the <code>logs</code> profile.</td></tr>
-            <tr><td><code>scratee-pdf</code></td><td><code>cargo add scratee-pdf</code></td><td>Page-scoped PDF extraction with a pure-Rust parser.</td></tr>
-            <tr><td><code>scratee</code></td><td><code>cargo install scratee</code></td><td>The CLI (source in <code>crates/scratee-cli</code>).</td></tr>
-            <tr><td><code>scratee-tui</code></td><td><code>cargo install scratee-tui</code></td><td>Interactive terminal explorer with highlighted source context and <code>--baseline</code> comparison.</td></tr>
-            <tr><td><code>scratee-mcp</code></td><td><code>cargo install scratee-mcp</code></td><td>The <code>stdio</code> MCP server.</td></tr>
-            <tr><td><code>scratee-api</code></td><td><code>Dockerfile</code></td><td>The HTTP API. Not on crates.io.</td></tr>
-            <tr><td><code>scratee-wasm</code></td><td><code>wasm-pack</code></td><td>Browser bindings. Not on crates.io.</td></tr>
+            <tr><td><a href="https://crates.io/crates/scratee-core" rel="noopener"><code>scratee-core</code></a></td><td><code>cargo add scratee-core</code></td><td class="tnum mono" data-crate-dl="scratee-core">-</td><td>Tokenizer, 11 matchers, <code>FilterConfig</code>, deterministic scoring, static remediations</td></tr>
+            <tr><td><a href="https://crates.io/crates/scratee-log" rel="noopener"><code>scratee-log</code></a></td><td><code>cargo add scratee-log</code></td><td class="tnum mono" data-crate-dl="scratee-log">-</td><td>Log normalizer, NDJSON unwrapper, failure windows, <code>logs</code> profile</td></tr>
+            <tr><td><a href="https://crates.io/crates/scratee-pdf" rel="noopener"><code>scratee-pdf</code></a></td><td><code>cargo add scratee-pdf</code></td><td class="tnum mono" data-crate-dl="scratee-pdf">-</td><td>Pure-Rust PDF text extraction and per-page summaries</td></tr>
+            <tr><td><a href="https://crates.io/crates/scratee" rel="noopener"><code>scratee</code></a></td><td><code>cargo install scratee</code></td><td class="tnum mono" data-crate-dl="scratee">-</td><td>CLI binary (source in <code>crates/scratee-cli</code>)</td></tr>
+            <tr><td><a href="https://crates.io/crates/scratee-tui" rel="noopener"><code>scratee-tui</code></a></td><td><code>cargo install scratee-tui</code></td><td class="tnum mono" data-crate-dl="scratee-tui">-</td><td>Interactive terminal explorer with baseline diffing</td></tr>
+            <tr><td><a href="https://crates.io/crates/scratee-mcp" rel="noopener"><code>scratee-mcp</code></a></td><td><code>cargo install scratee-mcp</code></td><td class="tnum mono" data-crate-dl="scratee-mcp">-</td><td>Local <code>stdio</code> MCP server for coding agents</td></tr>
+            <tr><td><code>scratee-api</code></td><td><code>Dockerfile</code></td><td class="tnum mono">n/a</td><td>Stateless Axum HTTP service (not published to crates.io)</td></tr>
+            <tr><td><code>scratee-wasm</code></td><td><code>wasm-pack</code></td><td class="tnum mono">n/a</td><td>Browser WebAssembly bindings (not published to crates.io)</td></tr>
           </tbody>
         </table>
       </div>
-<pre class="code mono"><code>let extractor = scratee_core::Extractor::default_tech()?;   <span class="c">// build once, reuse</span>
-let input = "Retry on `ECONNREFUSED` via `retryWithBackoff()`.";
-let result = extractor.extract(input);
-for term in &amp;result.terms {
-    for span in &amp;term.spans {
-        assert_eq!(input[span.start..span.end].to_ascii_lowercase(), term.normalized);
-    }
-}
-
-let logs = scratee_core::Extractor::logs()?;
-let options = scratee_log::LogOptions { focus_failures: true, top_k: Some(10) };
-let log = scratee_log::extract_log_file(&amp;logs, std::path::Path::new("build.log"), options)?;</code></pre>
-      <p>Each crate's README in the <a href="https://github.com/scrapydev20/scratee/tree/main/crates" rel="noopener">repository</a> documents its full API and error types.</p>
     </section>
 
-    <!-- ===================== Limits ===================== -->
+    <!-- ===================== Benchmarks & Boundaries ===================== -->
     <section id="limits" aria-labelledby="h-limits">
-      <h2 id="h-limits">Limits &amp; boundaries</h2>
+      <h2 id="h-limits">Benchmarks &amp; boundaries <a class="heading-anchor" href="#limits" aria-label="Link to Benchmarks and boundaries">#</a></h2>
       <ul>
-        <li><strong>Not an LLM:</strong> no inference, embeddings or generated text.</li>
-        <li><strong>No network calls</strong> from the core, adapters, CLI, TUI, WASM module or MCP server. The HTTP API only answers requests.</li>
-        <li><strong>Not an AST parser:</strong> every <code>::</code> path is a <code>function_symbol</code>, including enum variants and types.</li>
-        <li><strong>Not a dependency scanner:</strong> it extracts CVE IDs from text, but does not read lockfiles or decide whether you are affected.</li>
-        <li><strong>No OCR or DOCX.</strong> PDFs need a text layer. PDFs that draw text one glyph at a time (some Chromium and Skia exports) come out letter-spaced and yield few terms.</li>
-        <li>Ranking is per document, so frequently repeated names rank highly, and <code>String::new</code> and <code>String::new()</code> are separate terms.</li>
+        <li><strong>Measured speed:</strong> 37–42 MB/s on realistic Markdown (~30 MB/s on dense code-heavy Markdown) with linear scaling from 2 KB to 200 KB; full 112-file <code>rust-lang/book</code> (1.22 MB) in 75–130 ms on an i7-11370H laptop (<a href="https://github.com/scrapydev20/scratee/blob/main/BENCHMARK.md" rel="noopener">BENCHMARK.md</a>).</li>
+        <li><strong>Not an LLM:</strong> zero inference, embeddings, or generated summaries.</li>
+        <li><strong>Zero network calls:</strong> core, adapters, CLI, TUI, MCP, and WASM never open outbound connections.</li>
+        <li><strong>Not an AST parser:</strong> reads text only; mdBook <code>{{#include}}</code> files are not read, and <code>String::new</code> vs <code>String::new()</code> count separately.</li>
+        <li><strong>Not an SCA scanner or OCR engine:</strong> extracts CVE/advisory strings from text and flags scanned PDFs as <code>is_likely_scanned</code>.</li>
       </ul>
-      <p>
-        Sharper acronyms, more standard and advisory ID formats, and a Marketplace release of the
-        VS Code extension are planned: see the <a href="./index.html#roadmap">roadmap</a>.
-      </p>
-      <p>
-        Found a gap? <a href="https://github.com/scrapydev20/scratee/issues/new/choose" rel="noopener">Open an issue</a>, or
-        report a vulnerability privately via
-        <a href="https://github.com/scrapydev20/scratee/security/advisories/new" rel="noopener">GitHub Security Advisories</a>.
-      </p>
+      <p>Questions, feedback, or integration ideas? Open an issue on <a href="https://github.com/scrapydev20/scratee/issues" rel="noopener">GitHub</a>, DM <a href="https://x.com/ashutoshrana_20" rel="noopener">@ashutoshrana_20 on X</a>, or reach out on <a href="https://www.instagram.com/scrapydev20/" rel="noopener">Instagram (@scrapydev20)</a>.</p>
     </section>
   </main>
 </div>
 
 <footer class="footer">
   <div class="container footer-inner">
-    <p class="mono">Built in Rust. Compiled to WebAssembly. MIT OR Apache-2.0.</p>
+    <p class="mono">SCRATEE v0.2.1 · Built in Rust, compiled to WebAssembly · MIT OR Apache-2.0</p>
     <nav class="footer-links" aria-label="Footer">
       <a href="./">Home</a>
+      <a href="./wasm.html">WASM Guide</a>
+      <a href="./llms.txt">llms.txt</a>
       <a href="https://github.com/scrapydev20/scratee" rel="noopener">GitHub</a>
-      <a href="https://github.com/scrapydev20/scratee/releases" rel="noopener">Releases</a>
       <a href="https://github.com/scrapydev20/scratee/blob/main/SECURITY.md" rel="noopener">Security</a>
+      <a href="https://x.com/ashutoshrana_20" rel="noopener">X (@ashutoshrana_20)</a>
+      <a href="https://www.instagram.com/scrapydev20/" rel="noopener">Instagram (@scrapydev20)</a>
     </nav>
   </div>
 </footer>

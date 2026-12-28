@@ -3,23 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Same-origin except for Google Fonts, which serves the Inter and
-     JetBrains Mono stylesheet (fonts.googleapis.com) and font files
-     (fonts.gstatic.com). 'wasm-unsafe-eval' lets the page compile its own
-     WebAssembly module. The page has no forms and sends nothing anywhere:
-     documents are never uploaded. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Same-origin except for Google Fonts (IBM Plex Sans + JetBrains Mono).
+     'wasm-unsafe-eval' compiles the local scratee-wasm binary in this tab.
+     Zero analytics, zero third-party scripts, zero uploads. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>SCRATEE: Deterministic Technical Term Extraction in Rust</title>
-<meta name="description" content="Open-source, zero-AI technical term extraction in Rust with exact UTF-8 byte spans. Triage failed CI build logs, index Markdown specs and PDFs, and serve agents over MCP, locally via CLI, TUI, WebAssembly, HTTP or MCP.">
-<meta name="theme-color" content="#07080A">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307080A'/%3E%3Cpath d='M9 11h14M9 16h9M9 21h12' stroke='%2322D3EE' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>SCRATEE: Deterministic Technical Term Extraction in Rust &amp; WebAssembly</title>
+<meta name="description" content="Open-source Rust engine that extracts 11 kinds of technical terms, exact UTF-8 byte spans, and deterministic remediation hints from logs, Markdown, and PDFs. Runs locally via CLI, TUI, MCP, HTTP, and WebAssembly.">
+<link rel="canonical" href="https://scratee.scrapydev20.com/">
+<meta name="theme-color" content="#0B0F14">
+
+<!-- Favicons & App Icons -->
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="96x96" href="./assets/favicon-96x96.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+
+<!-- Open Graph & Twitter Cards -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://scratee.scrapydev20.com/">
+<meta property="og:title" content="SCRATEE: Deterministic Technical Term Extraction in Rust">
+<meta property="og:description" content="Extract 11 technical term kinds, exact UTF-8 byte spans, and deterministic fixes from CI logs, Markdown specs, and PDFs. Try it locally in WebAssembly with 0 bytes uploaded.">
+<meta property="og:image" content="https://scratee.scrapydev20.com/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SCRATEE extracting OOMKilled, ERR_CONNECTION_RESET, and CVE-2026-18421 from a CI log with exact spans and remediation hints">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@ashutoshrana_20">
+<meta name="twitter:title" content="SCRATEE: Deterministic Technical Term Extraction in Rust">
+<meta name="twitter:description" content="Exact UTF-8 byte spans, 11 term kinds, noise filters, and deterministic fixes. Runs locally via CLI, TUI, MCP, HTTP, and WebAssembly.">
+<meta name="twitter:image" content="https://scratee.scrapydev20.com/assets/twitter-image.png">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
 <link rel="stylesheet" href="./styles.css">
 <link rel="modulepreload" href="./wasm/scratee_wasm.js">
 <script type="module" src="./app.js"></script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "SCRATEE",
+  "alternateName": "Scrappy Composable Rust Automatic Term Extraction Engine",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows, WebAssembly",
+  "softwareVersion": "0.2.1",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://scratee.scrapydev20.com/",
+  "codeRepository": "https://github.com/scrapydev20/scratee",
+  "programmingLanguage": ["Rust", "WebAssembly", "JavaScript"],
+  "description": "Deterministic, offline technical term extraction engine in Rust. Classifies 11 kinds of technical identifiers with exact UTF-8 byte spans, configurable noise filtering, and static remediation hints across logs, Markdown, plain text, and PDFs.",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
 </head>
 <body>
 <a class="skip-link" href="#playground">Skip to playground</a>
@@ -30,17 +73,15 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">SCRATEE</span>
     </a>
-    <nav class="nav-links" aria-label="Sections">
+    <nav class="nav-links" aria-label="Primary">
       <a href="#playground">Playground</a>
       <a href="#compare">Compare</a>
       <a href="#quick-start">Quick Start</a>
-      <a href="#architecture">Architecture</a>
-      <a href="#use-cases">Use Cases</a>
-      <a href="#roadmap">Roadmap</a>
       <a href="./docs.html">Docs</a>
-      <a class="btn btn-sm nav-gh" href="https://github.com/scrapydev20/scratee" rel="noopener">
+      <a href="./wasm.html">WASM Guide</a>
+      <a class="btn btn-sm" href="https://github.com/scrapydev20/scratee" rel="noopener">
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        <span>Star on GitHub</span>
+        <span>GitHub</span>
       </a>
       <a class="btn btn-primary btn-sm" href="#install">Install</a>
     </nav>
@@ -49,99 +90,110 @@
 
 <main id="top">
 
-  <!-- ============ Hero and live CI log playground ============ -->
+  <!-- ============ Hero + Live WASM Workbench ============ -->
   <section id="playground" class="hero" aria-labelledby="hero-title">
-    <div class="hero-bg" aria-hidden="true"></div>
-    <div class="container hero-inner">
-      <p class="eyebrow reveal">Open source · MIT OR Apache-2.0 · CLI · TUI · WebAssembly · HTTP · MCP</p>
-      <h1 id="hero-title" class="gradient-text reveal">Deterministic technical term extraction in&nbsp;Rust.</h1>
-      <p class="stands-for reveal">
-        SCRATEE stands for <strong>S</strong>crappy <strong>C</strong>omposable <strong>R</strong>ust
-        <strong>A</strong>utomatic <strong>T</strong>erm <strong>E</strong>xtraction <strong>E</strong>ngine.
-      </p>
-      <p class="lede reveal">
-        Pull exact CVE and standard IDs, error codes, symbols and identifiers out of build logs, Markdown specs and PDFs,
-        each typed, ranked and tied to UTF-8 byte spans. Zero AI, zero uploads, the same JSON every run.
-        Fastest way to try it: the failed CI build below, already triaged down to
-        <code>TS2322</code>, <code>ERR_CONNECTION_RESET</code> and <code>OOMKilled</code>.
-      </p>
-
-      <!-- Hero quick install / CI wedge -->
-      <div class="hero-wedge reveal">
-        <div class="hero-wedge-head">
-          <div class="code-tabs" role="tablist" aria-label="Install and CI snippet" id="hero-tabs">
-            <button type="button" role="tab" id="hero-tab-cli" aria-controls="hero-cli" aria-selected="true">CLI</button>
-            <button type="button" role="tab" id="hero-tab-gha" aria-controls="hero-gha" aria-selected="false" tabindex="-1">GitHub Actions</button>
-          </div>
-          <span class="hero-wedge-note mono">Single Rust binary · deterministic JSON · <a href="./docs.html">docs</a></span>
+    <div class="container">
+      <div class="hero-top">
+        <div>
+          <p class="category-line"><span class="category-dot" aria-hidden="true"></span>Deterministic Rust &amp; WebAssembly term extraction</p>
+          <h1 id="hero-title">Extract exact error codes, CVEs, symbols, and fixes from noisy text.</h1>
+          <p class="lede">
+            SCRATEE reads CI logs, Markdown specs, plain text, and PDFs locally and returns typed, ranked technical terms across 11 kinds with exact UTF-8 byte spans, configurable noise filtering, and static remediation hints. Identical input produces identical JSON every run.
+          </p>
+          <p class="stands-for">
+            <strong>S</strong>crappy <strong>C</strong>omposable <strong>R</strong>ust <strong>A</strong>utomatic <strong>T</strong>erm <strong>E</strong>xtraction <strong>E</strong>ngine · MIT OR Apache-2.0.
+          </p>
         </div>
 
-        <div role="tabpanel" id="hero-cli" aria-labelledby="hero-tab-cli" class="code-panel">
-          <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="hero-cli-code">
-            <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
-            <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="btn-label">Copy</span>
-          </button>
-<pre class="code mono" tabindex="0"><code id="hero-cli-code"><span class="c"># Install (or: curl -fsSL https://scratee.scrapydev20.com/install.sh | sh)</span>
+        <div class="hero-wedge">
+          <div class="hero-wedge-head">
+            <div class="tabs" role="tablist" aria-label="Quick install and CI" id="hero-tabs">
+              <button type="button" role="tab" id="hero-tab-cli" aria-controls="hero-cli" aria-selected="true">CLI</button>
+              <button type="button" role="tab" id="hero-tab-gha" aria-controls="hero-gha" aria-selected="false" tabindex="-1">GitHub Actions</button>
+              <button type="button" role="tab" id="hero-tab-wasm" aria-controls="hero-wasm" aria-selected="false" tabindex="-1">WASM</button>
+            </div>
+            <span class="hero-wedge-note mono"><a href="./docs.html">Docs</a> · <a href="./wasm.html">WASM API</a></span>
+          </div>
+
+          <div role="tabpanel" id="hero-cli" aria-labelledby="hero-tab-cli" class="code-panel">
+            <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="hero-cli-code">
+              <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+              <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="btn-label">Copy</span>
+            </button>
+<pre class="code mono" tabindex="0"><code id="hero-cli-code"><span class="c"># Install via Cargo or install.sh</span>
 cargo install scratee
 scratee extract build.log --focus-failures --top-k 20</code></pre>
-        </div>
+          </div>
 
-        <div role="tabpanel" id="hero-gha" aria-labelledby="hero-tab-gha" class="code-panel" hidden>
-          <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="hero-gha-code">
-            <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
-            <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="btn-label">Copy</span>
-          </button>
-<pre class="code mono" tabindex="0"><code id="hero-gha-code"><span class="c"># .github/workflows/ci.yml: summarize failure codes only when a job fails</span>
+          <div role="tabpanel" id="hero-gha" aria-labelledby="hero-tab-gha" class="code-panel" hidden>
+            <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="hero-gha-code">
+              <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+              <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="btn-label">Copy</span>
+            </button>
+<pre class="code mono" tabindex="0"><code id="hero-gha-code"><span class="c"># .github/workflows/ci.yml: summarize failure terms only on red builds</span>
 - name: Triage build failure
   if: failure()
   run: scratee extract build.log --focus-failures --top-k 20 -o triage.json</code></pre>
+          </div>
+
+          <div role="tabpanel" id="hero-wasm" aria-labelledby="hero-tab-wasm" class="code-panel" hidden>
+            <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="hero-wasm-code">
+              <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+              <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="btn-label">Copy</span>
+            </button>
+<pre class="code mono" tabindex="0"><code id="hero-wasm-code">import init, { extract_log_with_options, default_filter_config } from './wasm/scratee_wasm.js';
+await init();
+const res = extract_log_with_options(logText, 20, true, default_filter_config(), true);</code></pre>
+          </div>
         </div>
       </div>
 
-      <div class="window playground reveal" id="pg">
-        <div class="window-bar">
-          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="window-title mono">scratee / live wasm playground</span>
-          <span class="profile-pill mono is-logs" id="profile-pill" title="Extraction profile for the next run">logs</span>
+      <!-- Live Forensic WASM Workbench -->
+      <div class="panel playground" id="pg">
+        <div class="panel-bar">
+          <span class="panel-title mono">scratee-wasm / local workbench</span>
+          <span class="profile-pill mono is-logs" id="profile-pill" title="Active extraction profile">logs</span>
           <span class="bar-spacer"></span>
-          <span class="wasm-state mono" id="wasm-state"><span class="pulse-dot" aria-hidden="true"></span><span id="wasm-state-text">Loading WASM</span></span>
+          <span class="wasm-state mono" id="wasm-state"><span class="state-dot" aria-hidden="true"></span><span id="wasm-state-text">Loading WASM</span></span>
           <span class="badge mono tnum" id="version-badge" title="scratee-core engine version">v0.2.1</span>
           <span class="kbd-hint mono" id="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
         </div>
 
-        <div class="window-body">
+        <div class="panel-body">
           <div class="pg-head">
             <div class="seg" role="tablist" aria-label="Input mode" id="mode-tabs">
-              <button type="button" role="tab" id="mode-paste" aria-controls="panel-paste" aria-selected="true">Paste log / text</button>
+              <button type="button" role="tab" id="mode-paste" aria-controls="panel-paste" aria-selected="true">Paste log or text</button>
               <button type="button" role="tab" id="mode-upload" aria-controls="panel-upload" aria-selected="false" tabindex="-1">Upload file</button>
             </div>
-            <div class="samples">
-              <button type="button" class="btn btn-ghost btn-sm" id="sample-log" disabled>Sample CI Log</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="sample-md" disabled>Sample Markdown</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="sample-pdf" disabled>Sample PDF</button>
+            <div class="samples" aria-label="Sample inputs">
+              <button type="button" class="btn btn-sm" id="sample-log" disabled>CI + K8s Log</button>
+              <button type="button" class="btn btn-sm" id="sample-noise" disabled>Noise Filter Test</button>
+              <button type="button" class="btn btn-sm" id="sample-md" disabled>Spec Markdown</button>
+              <button type="button" class="btn btn-sm" id="sample-pdf" disabled>Sample PDF</button>
             </div>
           </div>
 
-          <div role="tabpanel" id="panel-paste" aria-labelledby="mode-paste" class="pg-panel">
-            <label for="paste" class="sr-only">CI/CD log, Markdown or text to extract terms from</label>
-            <textarea id="paste" class="paste mono" spellcheck="false" placeholder="Paste a noisy CI/CD log, NDJSON drain, or Markdown spec..."></textarea>
-            <fieldset class="profile">
+          <div role="tabpanel" id="panel-paste" aria-labelledby="mode-paste">
+            <label for="paste" class="sr-only">CI/CD log, Markdown, or plain text to extract terms from</label>
+            <textarea id="paste" class="paste mono" spellcheck="false" placeholder="Paste a noisy CI/CD log, Kubernetes crash output, NDJSON drain, or Markdown spec..."></textarea>
+            <fieldset class="profile-row">
               <legend class="profile-label mono">profile</legend>
               <div class="seg seg-sm" id="profile">
                 <label><input type="radio" name="profile" value="logs" checked><span>CI / Platform Logs</span></label>
                 <label><input type="radio" name="profile" value="default-tech"><span>Default Tech</span></label>
               </div>
-              <span class="hint" id="profile-hint">Strips ANSI codes, timestamps, UUIDs and SHAs; unwraps NDJSON.</span>
+              <span class="hint" id="profile-hint">Strips ANSI escapes, timestamps, UUIDs, and SHAs; unwraps NDJSON payloads.</span>
             </fieldset>
           </div>
 
-          <div role="tabpanel" id="panel-upload" aria-labelledby="mode-upload" class="pg-panel" hidden>
+          <div role="tabpanel" id="panel-upload" aria-labelledby="mode-upload" hidden>
             <div class="drop disabled" id="drop" role="button" tabindex="0" aria-describedby="drop-hint">
               <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <strong>Drop a file here, or click to choose</strong>
-              <span id="drop-hint" class="mono">.log · .md · .mdx · .txt · .pdf, up to 10 MB. Runs on drop.</span>
+              <span id="drop-hint" class="mono">.log · .md · .mdx · .txt · .pdf (up to 10 MB). Runs immediately in WebAssembly.</span>
               <span class="drop-overlay" aria-hidden="true">Drop to extract locally in WebAssembly</span>
             </div>
             <input type="file" id="file" accept=".log,.md,.mdx,.txt,.pdf,text/markdown,text/plain,application/pdf" hidden>
@@ -152,37 +204,104 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
               <span class="mono">top_k</span>
               <input type="number" id="topk" class="mono tnum" min="0" step="1" value="20" inputmode="numeric" aria-describedby="topk-hint">
             </label>
-            <span id="topk-hint" class="hint">empty = all terms</span>
-            <label class="chk" id="focus-wrap" title="Logs only: keep failure lines (E/F logcat severity, error, fatal, panic, exception, failed, crashed, timeout, ...) and 3 lines of context on each side.">
+            <span id="topk-hint" class="hint">empty = all</span>
+            <label class="chk" id="focus-wrap" title="Logs only: keep failure lines and 3 lines of context on each side.">
               <input type="checkbox" id="focus" checked aria-describedby="focus-hint">
               <span>Focus Failures (±3 lines)</span>
               <span class="hint" id="focus-hint">logs only</span>
             </label>
+            <label class="chk" id="fixes-wrap" title="Attach static deterministic remediation hints (cause, fix, verify_cmd) for recognized error codes and Kubernetes states.">
+              <input type="checkbox" id="include-fixes" checked>
+              <span>Include Fixes</span>
+            </label>
             <span class="spacer"></span>
-            <button type="button" class="btn btn-primary" id="run" disabled>Run Extraction</button>
+            <button type="button" class="btn btn-primary" id="run" disabled>Run</button>
             <button type="button" class="btn btn-copy" id="copy" disabled>
               <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
               <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="btn-label">Copy JSON</span>
             </button>
-            <button type="button" class="btn" id="clear" disabled>Clear</button>
+            <button type="button" class="btn" id="download" disabled>Download</button>
+            <button type="button" class="btn btn-ghost" id="clear" disabled>Clear</button>
           </div>
 
-          <div class="banner banner-warn" id="scan-warning" role="alert" hidden>
-            <strong>Likely a scanned PDF.</strong>
-            This PDF has little or no extractable text (probably image-only). SCRATEE does no OCR, so few or no terms were found.
-          </div>
+          <!-- Progressive Disclosure: Noise Filtering (FilterConfig) -->
+          <details class="filter-drawer" id="filter-drawer">
+            <summary>
+              <svg class="filter-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Noise Filters (<code class="mono">FilterConfig</code>)</span>
+              <span class="filter-summary-meta mono" id="filter-summary">defaults active (5/6 filters)</span>
+            </summary>
+            <div class="filter-body">
+              <div class="filter-grid">
+                <label class="filter-item">
+                  <input type="checkbox" id="fc-temporal" checked>
+                  <span>
+                    <span class="filter-item-name">filter_temporal_and_metrics</span>
+                    <span class="filter-item-desc">Drop ISO timestamps, durations (<code>1.4ms</code>), sizes (<code>45.2MB</code>), and percentages.</span>
+                  </span>
+                </label>
+                <label class="filter-item">
+                  <input type="checkbox" id="fc-ephemeral" checked>
+                  <span>
+                    <span class="filter-item-name">filter_ephemeral_ids</span>
+                    <span class="filter-item-desc">Drop UUIDs, ULIDs, Git SHAs, JWTs, Base64 blobs, and hex memory addresses.</span>
+                  </span>
+                </label>
+                <label class="filter-item">
+                  <input type="checkbox" id="fc-entropy" checked>
+                  <span>
+                    <span class="filter-item-name">filter_high_entropy</span>
+                    <span class="filter-item-desc">Reject random-looking alphanumeric tokens via Shannon entropy.</span>
+                  </span>
+                </label>
+                <label class="filter-item">
+                  <input type="checkbox" id="fc-k8s" checked>
+                  <span>
+                    <span class="filter-item-name">normalize_k8s_pod_suffixes</span>
+                    <span class="filter-item-desc">Fold <code>payment-worker-7f9b8c6d5-x9k2p</code> to <code>payment-worker</code>.</span>
+                  </span>
+                </label>
+                <label class="filter-item">
+                  <input type="checkbox" id="fc-boilerplate" checked>
+                  <span>
+                    <span class="filter-item-name">filter_boilerplate</span>
+                    <span class="filter-item-desc">Drop standalone <code>INFO</code>, <code>GET</code>, <code>/healthz</code>, and generic log words.</span>
+                  </span>
+                </label>
+                <label class="filter-item">
+                  <input type="checkbox" id="fc-network">
+                  <span>
+                    <span class="filter-item-name">include_network_addresses</span>
+                    <span class="filter-item-desc">Keep bare IP/MAC addresses and <code>ip:port</code> tokens (off by default).</span>
+                  </span>
+                </label>
+              </div>
+              <div class="filter-actions">
+                <label class="chk">
+                  <input type="checkbox" id="fc-enabled" checked>
+                  <span>Master filter switch (<code class="mono">enabled</code>)</span>
+                </label>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-sm" id="fc-reset">Reset defaults</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="fc-disable-all">Raw unfiltered</button>
+              </div>
+            </div>
+          </details>
+
+          <div class="banner banner-warn" id="scan-warning" role="alert" hidden></div>
           <div class="banner banner-error" id="error" role="alert" hidden></div>
 
-          <div class="status mono" id="status" role="status" aria-live="polite">
+          <div class="status mono tnum" id="status" role="status" aria-live="polite">
             <span class="status-item" id="status-main">Loading WebAssembly module...</span>
-            <span class="status-item privacy"><span class="dot" aria-hidden="true"></span>Processed locally in WebAssembly, 0 bytes uploaded</span>
+            <span class="status-item privacy"><span class="state-dot state-dot-ok" aria-hidden="true"></span>Local WebAssembly · 0 bytes uploaded</span>
           </div>
 
           <div class="output" id="output">
             <div class="out-head">
-              <div class="out-tabs" role="tablist" aria-label="Output view" id="view-tabs">
+              <div class="tabs" role="tablist" aria-label="Output view" id="view-tabs">
                 <button type="button" role="tab" id="view-summary" aria-controls="out-summary" aria-selected="true">Summary</button>
+                <button type="button" role="tab" id="view-remediations" aria-controls="out-remediations" aria-selected="false" tabindex="-1">Remediations <span class="tab-count" id="rem-count">0</span></button>
                 <button type="button" role="tab" id="view-highlight" aria-controls="out-highlight" aria-selected="false" tabindex="-1">Highlighted</button>
                 <button type="button" role="tab" id="view-json" aria-controls="out-json" aria-selected="false" tabindex="-1">Pretty JSON</button>
               </div>
@@ -190,7 +309,7 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
             </div>
 
             <div role="tabpanel" id="out-summary" aria-labelledby="view-summary" class="out-panel" tabindex="0">
-              <p class="empty" id="summary-empty">Loading Sample CI Log...</p>
+              <p class="empty" id="summary-empty">Loading CI + K8s sample log...</p>
               <div class="table-wrap" id="summary-wrap" hidden>
                 <table class="terms">
                   <thead>
@@ -199,6 +318,7 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
                       <th scope="col">Term</th>
                       <th scope="col">Kind</th>
                       <th scope="col" class="num">Score</th>
+                      <th scope="col" class="num" title="Intrinsic specificity score in [0, 1]">Signal</th>
                       <th scope="col" class="num">Count</th>
                       <th scope="col" id="last-col">Lines</th>
                     </tr>
@@ -212,22 +332,20 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
               </div>
             </div>
 
+            <div role="tabpanel" id="out-remediations" aria-labelledby="view-remediations" class="out-panel" tabindex="0" hidden>
+              <p class="empty" id="rem-empty">Enable "Include Fixes" on a log or text input with recognized error codes or infrastructure states to inspect deterministic remediation hints.</p>
+              <div class="rem-list" id="rem-list" hidden></div>
+            </div>
+
             <div role="tabpanel" id="out-highlight" aria-labelledby="view-highlight" class="out-panel" tabindex="0" hidden>
-              <div class="legend mono" aria-label="Kind colors">
-                <span class="kind kind-cve_id">cve_id</span>
-                <span class="kind kind-standard_id">standard_id</span>
-                <span class="kind kind-error_code">error_code</span>
-                <span class="kind kind-function_symbol">function_symbol</span>
-                <span class="kind kind-identifier">identifier</span>
-                <span class="kind kind-acronym">acronym</span>
-              </div>
-              <p class="empty" id="highlight-empty">Highlighting is available for pasted text, Markdown/text and log files.</p>
+              <div class="legend mono" id="kind-legend" aria-label="Filter highlighted term kinds"></div>
+              <p class="empty" id="highlight-empty">Highlighting is available for pasted text, Markdown/text, and log files.</p>
               <pre class="highlighted mono" id="highlighted" hidden></pre>
             </div>
 
             <div role="tabpanel" id="out-json" aria-labelledby="view-json" class="out-panel" hidden>
               <label for="json" class="sr-only">Extraction result as JSON</label>
-              <textarea id="json" class="json mono" readonly spellcheck="false" placeholder="The exact LogExtractionResult, ExtractionResult or PdfExtractionResult appears here."></textarea>
+              <textarea id="json" class="json mono" readonly spellcheck="false" placeholder="The exact extraction JSON appears here."></textarea>
             </div>
           </div>
         </div>
@@ -235,62 +353,55 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
     </div>
   </section>
 
-  <!-- ============ Side-by-side comparison ============ -->
+  <!-- ============ Side-by-Side Comparison ============ -->
   <section id="compare" class="section" aria-labelledby="cmp-title">
     <div class="container">
-      <p class="eyebrow reveal">Side-by-Side Comparison</p>
-      <h2 id="cmp-title" class="gradient-text reveal">Same noisy build log. Three approaches.</h2>
-      <p class="section-lede reveal">
-        The 38-line sample CI log from the playground above, run three ways. Real CI logs run to thousands of lines of
-        ANSI colors, NDJSON envelopes and <code>INFO</code> noise, where the gap only grows.
+      <h2 id="cmp-title">Same noisy build log, three approaches</h2>
+      <p class="section-lede">
+        The 38-line sample CI log from the workbench above, processed three ways. Production logs stretch to thousands of lines of ANSI escapes, NDJSON envelopes, and routine health checks.
       </p>
 
-      <div class="compare-grid" data-reveal-group>
-        <!-- 1. grep -->
-        <article class="compare-card reveal">
+      <div class="compare-grid">
+        <article class="compare-card">
           <div class="compare-head">
             <h3 class="mono">grep -iE "err|fail"</h3>
             <span class="cmp-pill cmp-pill-warn mono">noisy</span>
           </div>
-          <p class="compare-cmd mono">$ grep -iE "err|fail" build.log  <span class="cmp-noise"># 7 lines</span></p>
+          <p class="compare-cmd mono">$ grep -iE "err|fail" build.log  <span class="cmp-noise"># 7 raw lines</span></p>
 <pre class="compare-pre mono"><span class="cmp-noise">\x1b[31mFailed to compile.\x1b[39m</span>
 <span class="cmp-noise">\x1b[31mType error\x1b[39m: TS2322 ...</span>
 <span class="cmp-noise">{"timestamp":"...","level":"error",</span>
 <span class="cmp-noise"> "message":"fetch failed: ERR_CONN...",</span>
 <span class="cmp-noise"> "trace_id":"4bf92f35...","stack":...}</span>
-<span class="cmp-noise">... pod status CrashLoopBackOff</span>
 <span class="cmp-bad">[missed] L34 OOMKilled, signal SIGKILL</span>
 <span class="cmp-bad">[missed] L36 NullPointerException</span></pre>
           <ul class="compare-list">
-            <li><span class="mark-no" aria-hidden="true">×</span>Raw ANSI escapes and whole NDJSON envelopes</li>
-            <li><span class="mark-no" aria-hidden="true">×</span>Misses failure lines that never say "err" or "fail"</li>
-            <li><span class="mark-no" aria-hidden="true">×</span>Lines, not terms: nothing to rank or script against</li>
+            <li><span class="mark-no" aria-hidden="true">×</span>Keeps raw ANSI escapes and full NDJSON envelopes</li>
+            <li><span class="mark-no" aria-hidden="true">×</span>Misses failures that lack the substring "err" or "fail"</li>
+            <li><span class="mark-no" aria-hidden="true">×</span>Returns unstructured lines rather than ranked JSON</li>
           </ul>
         </article>
 
-        <!-- 2. Raw LLM prompt -->
-        <article class="compare-card reveal">
+        <article class="compare-card">
           <div class="compare-head">
             <h3>Raw LLM prompt</h3>
-            <span class="cmp-pill cmp-pill-cost mono">slow &amp; pricey</span>
+            <span class="cmp-pill cmp-pill-cost mono">slow &amp; remote</span>
           </div>
           <p class="compare-cmd mono">$ paste build.log → remote chat API</p>
-<pre class="compare-pre mono"><span class="cmp-warn">Payload:  the whole log: every INFO</span>
-<span class="cmp-noise">          line, timestamp, trace ID, SHA</span>
-<span class="cmp-warn">Latency:  a network round trip</span>
-<span class="cmp-noise">          per failed build</span>
+<pre class="compare-pre mono"><span class="cmp-warn">Payload:  entire log including INFO</span>
+<span class="cmp-noise">          health checks, UUIDs, SHAs</span>
+<span class="cmp-warn">Latency:  network round trip per run</span>
 <span class="cmp-bad">Privacy:  stack traces and internal</span>
-<span class="cmp-bad">          hosts leave your machine</span>
-<span class="cmp-noise">Output:   prose that can change every run</span></pre>
+<span class="cmp-bad">          hostnames leave your machine</span>
+<span class="cmp-noise">Output:   prose that shifts between runs</span></pre>
           <ul class="compare-list">
-            <li><span class="mark-no" aria-hidden="true">×</span>Pays tokens for health checks and <code>INFO</code> noise</li>
-            <li><span class="mark-no" aria-hidden="true">×</span>Adds an API call and a key to every triage</li>
-            <li><span class="mark-no" aria-hidden="true">×</span>Answers are not repeatable or machine-checkable</li>
+            <li><span class="mark-no" aria-hidden="true">×</span>Spends tokens on routine noise and boilerplate</li>
+            <li><span class="mark-no" aria-hidden="true">×</span>Requires network access and API credentials in CI</li>
+            <li><span class="mark-no" aria-hidden="true">×</span>Non-deterministic output breaks automated assertions</li>
           </ul>
         </article>
 
-        <!-- 3. scratee -->
-        <article class="compare-card is-winner reveal">
+        <article class="compare-card is-winner">
           <div class="compare-head">
             <h3 class="mono">scratee extract --focus-failures</h3>
             <span class="cmp-pill cmp-pill-good mono">local · exact</span>
@@ -299,36 +410,145 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
 <pre class="compare-pre mono">{
  <span class="cmp-key">"ansi_stripped"</span>: <span class="cmp-ok">true</span>,
  <span class="cmp-key">"total_lines"</span>: <span class="cmp-ok">38</span>,
- <span class="cmp-key">"processed_lines"</span>: <span class="cmp-ok">25</span>, <span class="cmp-noise">// ±3 ctx</span>
- <span class="cmp-key">"terms"</span>: [ <span class="cmp-noise">// 4 of 10 shown</span>
-  {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"ERR_CONNECTION_RESET"</span>,
-   <span class="cmp-key">"lines"</span>: [25]},
-  {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"NullPointerException"</span>,
-   <span class="cmp-key">"lines"</span>: [36]},
-  {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"OOMKilled"</span>, <span class="cmp-key">"lines"</span>: [34]},
+ <span class="cmp-key">"processed_lines"</span>: <span class="cmp-ok">25</span>,
+ <span class="cmp-key">"terms"</span>: [
+  {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"OOMKilled"</span>, <span class="cmp-key">"kind"</span>: <span class="cmp-ok">"infra_state"</span>, <span class="cmp-key">"lines"</span>: [34]},
+  {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"ERR_CONNECTION_RESET"</span>, <span class="cmp-key">"lines"</span>: [25]},
+  {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"NullPointerException"</span>, <span class="cmp-key">"lines"</span>: [36]},
   {<span class="cmp-key">"term"</span>: <span class="cmp-ok">"TS2322"</span>, <span class="cmp-key">"lines"</span>: [17]}
  ]
 }</pre>
           <ul class="compare-list">
-            <li><span class="mark-ok" aria-hidden="true">✓</span>Runs locally and is byte-identical every run</li>
-            <li><span class="mark-ok" aria-hidden="true">✓</span>Strips ANSI codes and unwraps NDJSON payloads</li>
-            <li><span class="mark-ok" aria-hidden="true">✓</span>Typed, ranked terms with line numbers and byte spans</li>
+            <li><span class="mark-ok" aria-hidden="true">✓</span>Byte-identical JSON on every run, completely offline</li>
+            <li><span class="mark-ok" aria-hidden="true">✓</span>Strips ANSI escapes, unwraps NDJSON, filters ephemeral IDs</li>
+            <li><span class="mark-ok" aria-hidden="true">✓</span>Typed terms with line numbers, byte spans, and static fixes</li>
           </ul>
         </article>
+      </div>
+
+      <div class="table-scroll mt-24">
+        <table class="docs-table">
+          <thead>
+            <tr>
+              <th scope="col">Criteria</th>
+              <th scope="col">grep</th>
+              <th scope="col">Remote LLM</th>
+              <th scope="col">SCRATEE</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Output structure</td>
+              <td>Raw matching lines with ANSI and JSON wrappers</td>
+              <td>Free-form prose or probabilistic JSON</td>
+              <td>Typed JSON across 11 <code>TermKind</code>s with byte spans and line/page indexes</td>
+            </tr>
+            <tr>
+              <td>Determinism</td>
+              <td>Deterministic</td>
+              <td>Varies across runs and model updates</td>
+              <td>Byte-for-byte identical output for identical input</td>
+            </tr>
+            <tr>
+              <td>Data locality</td>
+              <td>Local</td>
+              <td>Entire log uploaded to third-party API</td>
+              <td>100% local (native binary or in-tab WebAssembly)</td>
+            </tr>
+            <tr>
+              <td>Remediation guidance</td>
+              <td>None</td>
+              <td>Generated at inference cost</td>
+              <td>Static, zero-I/O remediation catalog (<code>cause</code>, <code>fix</code>, <code>verify_cmd</code>)</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
 
-  <!-- ============ Quick start ============ -->
+  <!-- ============ Verified Benchmarks ============ -->
+  <section id="benchmarks" class="section" aria-labelledby="bench-title">
+    <div class="container">
+      <h2 id="bench-title">Measured throughput and guarantees</h2>
+      <p class="section-lede">
+        Benchmarked with Criterion and the release CLI on <code>rust-lang/book</code> (112 Markdown files, 1.22 MB) using an Intel Core i7-11370H laptop running Windows 11 and <code>rustc 1.100.1</code>. Full methodology and raw numbers live in <a href="https://github.com/scrapydev20/scratee/blob/main/BENCHMARK.md" rel="noopener">BENCHMARK.md</a>.
+      </p>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="metric-val tnum">37–42 MB/s</span>
+          <span class="metric-label">Core Markdown throughput</span>
+          <span class="metric-note">Criterion <code>extract</code> across 2 KB, 20 KB, and 200 KB inputs (~30 MB/s on dense code-heavy input); linear scaling.</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-val tnum">75–130 ms</span>
+          <span class="metric-label">Full Rust Book CLI pass</span>
+          <span class="metric-note">End-to-end wall time walking 112 files (1.22 MB) and emitting 165 KB of deterministic JSON on warm file cache.</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-val tnum">11 kinds</span>
+          <span class="metric-label">Precedence-ordered taxonomy</span>
+          <span class="metric-note">From <code>cve_id</code> (CVE/CWE/GHSA/OSV/RUSTSEC) and <code>infra_state</code> down to <code>cli_flag</code> and <code>technical_phrase</code>.</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-val tnum">0 bytes</span>
+          <span class="metric-label">Uploaded in WebAssembly</span>
+          <span class="metric-note"><code>scratee_wasm_bg.wasm</code> runs in a local Web Worker inside your tab with a 64 MiB PDF decompression cap.</span>
+        </div>
+      </div>
+
+      <div id="crate-stats-section" class="mt-42">
+        <h3 class="sub-heading">Published crates &amp; installs</h3>
+        <p class="hint mt-6 mb-0">Same-origin snapshot from crates.io and GitHub Releases, updated daily via GitHub Actions with zero third-party browser requests.</p>
+        <div class="crate-stats-grid" id="crate-stats-grid">
+          <a class="crate-stat-card" href="https://crates.io/crates/scratee" rel="noopener">
+            <span class="crate-stat-head"><span class="crate-stat-name">scratee</span><span class="crate-stat-role">CLI</span></span>
+            <span class="crate-stat-num tnum" data-crate-dl="scratee">crates.io</span>
+            <span class="crate-stat-sub" data-crate-sub="scratee">v0.2.1 · cargo install scratee</span>
+          </a>
+          <a class="crate-stat-card" href="https://crates.io/crates/scratee-core" rel="noopener">
+            <span class="crate-stat-head"><span class="crate-stat-name">scratee-core</span><span class="crate-stat-role">Core library</span></span>
+            <span class="crate-stat-num tnum" data-crate-dl="scratee-core">crates.io</span>
+            <span class="crate-stat-sub" data-crate-sub="scratee-core">v0.2.1 · cargo add scratee-core</span>
+          </a>
+          <a class="crate-stat-card" href="https://crates.io/crates/scratee-log" rel="noopener">
+            <span class="crate-stat-head"><span class="crate-stat-name">scratee-log</span><span class="crate-stat-role">Log adapter</span></span>
+            <span class="crate-stat-num tnum" data-crate-dl="scratee-log">crates.io</span>
+            <span class="crate-stat-sub" data-crate-sub="scratee-log">v0.2.1 · cargo add scratee-log</span>
+          </a>
+          <a class="crate-stat-card" href="https://crates.io/crates/scratee-pdf" rel="noopener">
+            <span class="crate-stat-head"><span class="crate-stat-name">scratee-pdf</span><span class="crate-stat-role">PDF adapter</span></span>
+            <span class="crate-stat-num tnum" data-crate-dl="scratee-pdf">crates.io</span>
+            <span class="crate-stat-sub" data-crate-sub="scratee-pdf">v0.2.1 · cargo add scratee-pdf</span>
+          </a>
+          <a class="crate-stat-card" href="https://crates.io/crates/scratee-tui" rel="noopener">
+            <span class="crate-stat-head"><span class="crate-stat-name">scratee-tui</span><span class="crate-stat-role">Terminal TUI</span></span>
+            <span class="crate-stat-num tnum" data-crate-dl="scratee-tui">crates.io</span>
+            <span class="crate-stat-sub" data-crate-sub="scratee-tui">v0.2.1 · cargo install scratee-tui</span>
+          </a>
+          <a class="crate-stat-card" href="https://crates.io/crates/scratee-mcp" rel="noopener">
+            <span class="crate-stat-head"><span class="crate-stat-name">scratee-mcp</span><span class="crate-stat-role">MCP server</span></span>
+            <span class="crate-stat-num tnum" data-crate-dl="scratee-mcp">crates.io</span>
+            <span class="crate-stat-sub" data-crate-sub="scratee-mcp">v0.2.1 · cargo install scratee-mcp</span>
+          </a>
+        </div>
+        <div class="crate-stats-meta mono tnum" id="crate-stats-meta">
+          <span>Source: <a href="./data/crate-stats.json">data/crate-stats.json</a></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Quick Start ============ -->
   <section id="quick-start" class="section" aria-labelledby="qs-title">
     <div class="container">
-      <p class="eyebrow reveal">Quick Start</p>
-      <h2 id="qs-title" class="gradient-text reveal">Drop it into CI, terminal, or agents.</h2>
-      <p class="section-lede reveal">Every surface wraps <code>scratee-core</code> and returns the same deterministic JSON shape.</p>
+      <h2 id="qs-title">Run the same core from CI, terminal, agents, or browsers</h2>
+      <p class="section-lede">Every surface wraps <code>scratee-core</code> and emits the same deterministic JSON shape.</p>
 
-      <div class="window code-card reveal">
+      <div class="panel code-card">
         <div class="code-head">
-          <div class="code-tabs" role="tablist" aria-label="Quick start" id="qs-tabs">
+          <div class="tabs" role="tablist" aria-label="Integration surfaces" id="qs-tabs">
             <button type="button" role="tab" id="qs-tab-cli" aria-controls="qs-cli" aria-selected="true">CLI</button>
             <button type="button" role="tab" id="qs-tab-tui" aria-controls="qs-tui" aria-selected="false" tabindex="-1">TUI</button>
             <button type="button" role="tab" id="qs-tab-gha" aria-controls="qs-gha" aria-selected="false" tabindex="-1">GitHub Actions</button>
@@ -344,18 +564,16 @@ scratee extract build.log --focus-failures --top-k 20</code></pre>
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-cli-code"><span class="c"># Triage a CI log: a table of the top terms from failure lines ±3 lines of context</span>
+<pre class="code mono" tabindex="0"><code id="qs-cli-code"><span class="c"># Triage a failed CI log (prints a compact table on a terminal)</span>
 scratee extract ./build.log --focus-failures
 
-<span class="c"># Save it as UTF-8 JSON (safe in Windows PowerShell too)</span>
+<span class="c"># Write UTF-8 JSON (safe in Windows PowerShell too)</span>
 scratee extract ./build.log --focus-failures --top-k 20 -o triage.json
 
-<span class="c"># One Markdown or PDF document, top 25 terms as JSON</span>
+<span class="c"># Extract a PDF whitepaper or a whole Markdown docs folder as JSONL</span>
 scratee extract ./docs/whitepaper.pdf --top-k 25 --pretty
-
-<span class="c"># A whole folder, one JSON object per document (sorted paths)</span>
 scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
-          <p class="code-note">Options: <code>--profile &lt;default-tech|logs|FILE&gt;</code>, <code>--top-k &lt;N&gt;</code> (alias <code>--top</code>), <code>--focus-failures</code>, <code>--format &lt;auto|table|json&gt;</code>, <code>--json</code>, <code>--pretty</code>, <code>--jsonl</code>, <code>--color</code>, <code>--all-spans</code>, <code>-o &lt;FILE&gt;</code>. A table on a terminal, JSON when piped. Full reference in the <a href="./docs.html#cli">docs</a>.</p>
+          <p class="code-note">Terminal runs display a compact table; piped runs emit compact JSON automatically. See all flags in the <a href="./docs.html#cli">CLI reference</a>.</p>
         </div>
 
         <div role="tabpanel" id="qs-tui" aria-labelledby="qs-tab-tui" class="code-panel" hidden>
@@ -364,18 +582,14 @@ scratee extract ./docs --jsonl &gt; terms.jsonl</code></pre>
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-tui-code"><span class="c"># Install the interactive terminal explorer</span>
-cargo install scratee-tui
+<pre class="code mono" tabindex="0"><code id="qs-tui-code">cargo install scratee-tui
 
-<span class="c"># Explore ranked terms beside their highlighted source context</span>
+<span class="c"># Inspect ranked terms beside highlighted source context</span>
 scratee-tui ./build.log --focus-failures
 
-<span class="c"># Compare a failing CI run against a passing run (press b for new terms only)</span>
-scratee-tui ./failing.log --baseline ./passing.log
-
-<span class="c"># Works on Markdown specs and PDFs too</span>
-scratee-tui ./docs/whitepaper.pdf --top-k 50</code></pre>
-          <p class="code-note">Keys: <code>j</code>/<code>k</code> move, <code>/</code> filter, <code>1</code>–<code>6</code> toggle kinds, <code>n</code>/<code>N</code> cycle hits, <code>f</code> focus-failures, <code>b</code> baseline new-only, <code>s</code> sort, <code>e</code> export UTF-8 JSON, <code>?</code> help. Full reference in the <a href="./docs.html#tui">docs</a>.</p>
+<span class="c"># Diff a failing run against a passing baseline (press b for new terms only)</span>
+scratee-tui ./failing.log --baseline ./passing.log</code></pre>
+          <p class="code-note">Keyboard-driven explorer with filtering, kind toggles, hit cycling, and UTF-8 JSON export. See <a href="./docs.html#tui">TUI controls</a>.</p>
         </div>
 
         <div role="tabpanel" id="qs-gha" aria-labelledby="qs-tab-gha" class="code-panel" hidden>
@@ -384,16 +598,15 @@ scratee-tui ./docs/whitepaper.pdf --top-k 50</code></pre>
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-gha-code"><span class="c"># .github/workflows/ci.yml</span>
-- name: Run test suite
+<pre class="code mono" tabindex="0"><code id="qs-gha-code">- name: Run test suite
   run: npm test 2&gt;&amp;1 | tee build.log
 
-- name: Extract failure summary on red build
+- name: Summarize failure terms
   if: failure()
   run: |
     scratee extract build.log --focus-failures --top-k 20 -o triage.json
     cat triage.json &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
-          <p class="code-note">No API keys or network calls inside CI: runs offline on the runner and writes UTF-8 JSON for step summaries or downstream agents.</p>
+          <p class="code-note">Runs completely offline on the CI runner and feeds compact structured JSON to step summaries or downstream scripts.</p>
         </div>
 
         <div role="tabpanel" id="qs-mcp" aria-labelledby="qs-tab-mcp" class="code-panel" hidden>
@@ -402,15 +615,14 @@ scratee-tui ./docs/whitepaper.pdf --top-k 50</code></pre>
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-mcp-code"><span class="c"># Install the stdio MCP server (install.sh also installs it next to scratee)</span>
-cargo install scratee-mcp
+<pre class="code mono" tabindex="0"><code id="qs-mcp-code">cargo install scratee-mcp
 
-<span class="c"># Register it with Claude Code (MCP clients need the absolute path)</span>
+<span class="c"># Register with Claude Code (MCP clients expect an absolute binary path)</span>
 claude mcp add scratee -- "$(which scratee-mcp)"
 
-<span class="c"># Cursor: same shape in .cursor/mcp.json</span>
+<span class="c"># Or add to .mcp.json / .cursor/mcp.json</span>
 { "mcpServers": { "scratee": { "command": "/absolute/path/to/scratee-mcp" } } }</code></pre>
-          <p class="code-note">Tools: <code>extract_text</code>, <code>extract_file</code> (.log, .md, .mdx, .txt, .pdf), <code>engine_info</code>.</p>
+          <p class="code-note">Exposes <code>extract_text</code>, <code>extract_file</code> (<code>.log</code>, <code>.md</code>, <code>.mdx</code>, <code>.txt</code>, <code>.pdf</code>), and <code>engine_info</code> over <code>stdio</code>. See <a href="./docs.html#mcp">MCP reference</a>.</p>
         </div>
 
         <div role="tabpanel" id="qs-api" aria-labelledby="qs-tab-api" class="code-panel" hidden>
@@ -419,24 +631,12 @@ claude mcp add scratee -- "$(which scratee-mcp)"
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-api-code"><span class="c"># From a clone: build the image (or cargo run --release -p scratee-api)</span>
-docker build -t scratee-api . &amp;&amp; docker run --rm -p 3000:3000 scratee-api
+<pre class="code mono" tabindex="0"><code id="qs-api-code">docker build -t scratee-api . &amp;&amp; docker run --rm -p 3000:3000 scratee-api
 
-<span class="c"># CI/CD logs: ANSI, timestamps and NDJSON handled, logs profile</span>
 curl -s -X POST http://127.0.0.1:3000/v1/extract/log \
   -H 'content-type: application/json' \
-  -d "$(jq -Rs '{text: ., top_k: 20, focus_failures: true}' build.log)"
-
-<span class="c"># Markdown / text</span>
-curl -s -X POST http://127.0.0.1:3000/v1/extract \
-  -H 'content-type: application/json' \
-  -d '{"text": "Patch CVE-2024-3094 before the EIP-1559 rollout.", "top_k": 25}'
-
-<span class="c"># PDFs: raw bytes in, per-page terms + document summary out</span>
-curl -s -X POST 'http://127.0.0.1:3000/v1/extract/pdf?top_k=25' \
-  -H 'content-type: application/pdf' \
-  --data-binary @whitepaper.pdf</code></pre>
-          <p class="code-note">Also <code>GET /health</code>. 5 MB body limit for logs, 2 MB for Markdown, 10 MB for PDFs. Ships with a multi-stage <code>Dockerfile</code>.</p>
+  -d '{"text": "ERROR pod checkout OOMKilled; ERR_CONNECTION_RESET", "top_k": 10, "focus_failures": true}'</code></pre>
+          <p class="code-note">Stateless Axum HTTP service (<code>/health</code>, <code>/v1/extract</code>, <code>/v1/extract/log</code>, <code>/v1/extract/pdf</code>) that never logs bodies or terms. See <a href="./docs.html#api">HTTP API reference</a>.</p>
         </div>
 
         <div role="tabpanel" id="qs-wasm" aria-labelledby="qs-tab-wasm" class="code-panel" hidden>
@@ -445,248 +645,118 @@ curl -s -X POST 'http://127.0.0.1:3000/v1/extract/pdf?top_k=25' \
             <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="btn-label">Copy</span>
           </button>
-<pre class="code mono" tabindex="0"><code id="qs-wasm-code">import init, { extract, extract_pdf, extract_log, normalize_log } from './wasm/scratee_wasm.js';
+<pre class="code mono" tabindex="0"><code id="qs-wasm-code">import init, {
+  extract_log_with_options,
+  default_filter_config,
+  lookup_remediation,
+  normalize_log,
+} from './wasm/scratee_wasm.js';
 
-await init();  <span class="c">// fetches scratee_wasm_bg.wasm next to the module</span>
-
-const log = extract_log(ciLogText, 20, true);  <span class="c">// terms carry spans + 1-indexed lines</span>
-const text = normalize_log(ciLogText, true);   <span class="c">// the normalized text those spans index</span>
-
-const md = extract('Patch CVE-2024-3094 before EIP-1559 rollout.', 25);
-console.log(md.terms[0]);  <span class="c">// { term, normalized, kind, score, count, spans }</span>
-
-const bytes = new Uint8Array(await file.arrayBuffer());
-const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary: { terms, is_likely_scanned } }</span></code></pre>
-          <p class="code-note">An ES module plus its <code>.wasm</code> binary: serve both from the same folder over http.</p>
+await init();
+const cfg = default_filter_config();
+const res = extract_log_with_options(ciLogText, 20, true, cfg, true);
+const hint = lookup_remediation('OOMKilled', 'infra_state'); <span class="c">// { cause, fix, verify_cmd }</span></code></pre>
+          <p class="code-note">Full API table, TypeScript types, UTF-8 byte-span slicing, and live browser labs in the <a href="./wasm.html">WebAssembly Guide</a>.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ============ Architecture ============ -->
+  <!-- ============ Architecture & Boundaries ============ -->
   <section id="architecture" class="section" aria-labelledby="arch-title">
     <div class="container">
-      <p class="eyebrow reveal">Architecture</p>
-      <h2 id="arch-title" class="gradient-text reveal">One pure core. Every surface.</h2>
-      <p class="section-lede reveal">
-        <code>scratee-core</code> is a synchronous Rust library with no I/O, network or async runtime.
-        Adapters normalize logs and PDFs; thin execution surfaces expose it everywhere with identical output.
+      <h2 id="arch-title">One synchronous Rust core, clean boundaries</h2>
+      <p class="section-lede">
+        <code>scratee-core</code> performs no I/O, networking, or logging. Format adapters normalize logs and PDFs; execution surfaces wrap the core without changing its output.
       </p>
 
-      <div class="arch-scroll reveal" tabindex="0" role="region" aria-label="Architecture diagram (scrolls sideways on small screens)">
-        <div class="arch">
-          <svg class="arch-svg" viewBox="0 0 1000 580" aria-hidden="true" focusable="false">
-            <g class="paths-base">
-              <path d="M220 120 C305 120 305 255 390 255"/>
-              <path d="M220 290 C305 290 305 290 390 290"/>
-              <path d="M220 460 C305 460 305 325 390 325"/>
-              <path d="M610 290 C695 290 695 66 780 66"/>
-              <path d="M610 290 C695 290 695 178 780 178"/>
-              <path d="M610 290 C695 290 695 290 780 290"/>
-              <path d="M610 290 C695 290 695 402 780 402"/>
-              <path d="M610 290 C695 290 695 514 780 514"/>
-            </g>
-            <g class="paths-flow">
-              <path class="flow flow-in d1" pathLength="100" d="M220 120 C305 120 305 255 390 255"/>
-              <path class="flow flow-in d2" pathLength="100" d="M220 290 C305 290 305 290 390 290"/>
-              <path class="flow flow-in d3" pathLength="100" d="M220 460 C305 460 305 325 390 325"/>
-              <path class="flow flow-out d4" pathLength="100" d="M610 290 C695 290 695 66 780 66"/>
-              <path class="flow flow-out d5" pathLength="100" d="M610 290 C695 290 695 178 780 178"/>
-              <path class="flow flow-out d6" pathLength="100" d="M610 290 C695 290 695 290 780 290"/>
-              <path class="flow flow-out d7" pathLength="100" d="M610 290 C695 290 695 402 780 402"/>
-              <path class="flow flow-out d8" pathLength="100" d="M610 290 C695 290 695 514 780 514"/>
-            </g>
-          </svg>
+      <div class="arch-grid">
+        <div class="arch-col">
+          <span class="arch-col-title">Inputs &amp; Adapters</span>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">scratee-log</span><span class="crate-tag">wasm32</span></div>
+            <p>Strips ANSI escapes, syslog/logcat framing, timestamps, and UUIDs; unwraps NDJSON; isolates <code>±3</code> failure windows.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">Markdown &amp; Text</span><span class="crate-tag">zero-copy</span></div>
+            <p>Tokenized directly on original UTF-8 bytes so spans slice <code>input[start..end]</code> without offset drift.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">scratee-pdf</span><span class="crate-tag">pure Rust</span></div>
+            <p>Extracts page text via <code>lopdf</code>, rejoins wrapped IDs and LaTeX small caps, and flags image-only scans.</p>
+          </div>
+        </div>
 
-          <ul class="arch-nodes" aria-label="Crates and inputs">
-            <li class="crate-card node n-md">
-              <div class="crate-head"><span class="crate mono">scratee-log</span><span class="status-tag tag-live mono">live</span></div>
-              <p>ANSI, NDJSON, ±3-line focus</p>
-            </li>
-            <li class="crate-card node n-pdf node-input">
-              <div class="crate-head"><span class="crate mono">Markdown</span><span class="status-tag tag-input mono">input</span></div>
-              <p>MDX and text: spans index it</p>
-            </li>
-            <li class="crate-card node n-log">
-              <div class="crate-head"><span class="crate mono">scratee-pdf</span><span class="status-tag tag-live mono">live</span></div>
-              <p>PDF pages via pure-Rust lopdf</p>
-            </li>
-            <li class="crate-card node n-core">
-              <div class="crate-head"><span class="crate crate-core mono">scratee-core</span><span class="status-tag tag-live mono">live</span></div>
-              <p>tokenizer · 6 matchers · scorer</p>
-              <p class="core-sub mono">exact UTF-8 byte spans</p>
-            </li>
-            <li class="crate-card node n-cli">
-              <div class="crate-head"><span class="crate mono">scratee</span><span class="status-tag tag-live mono">cli</span></div>
-              <p>Terminal and CI, JSON / JSONL</p>
-            </li>
-            <li class="crate-card node n-tui">
-              <div class="crate-head"><span class="crate mono">scratee-tui</span><span class="status-tag tag-live mono">tui</span></div>
-              <p>Interactive context &amp; baseline diff</p>
-            </li>
-            <li class="crate-card node n-wasm">
-              <div class="crate-head"><span class="crate mono">scratee-wasm</span><span class="status-tag tag-live mono">live</span></div>
-              <p>Browser: this playground</p>
-            </li>
-            <li class="crate-card node n-mcp">
-              <div class="crate-head"><span class="crate mono">scratee-mcp</span><span class="status-tag tag-live mono">live</span></div>
-              <p>stdio tools for AI agents</p>
-            </li>
-            <li class="crate-card node n-api">
-              <div class="crate-head"><span class="crate mono">scratee-api</span><span class="status-tag tag-live mono">live</span></div>
-              <p>Stateless HTTP for pipelines</p>
-            </li>
-          </ul>
+        <div class="arch-col is-core">
+          <span class="arch-col-title">Pure Deterministic Core</span>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name text-accent">scratee-core</span><span class="crate-tag">sync · no I/O</span></div>
+            <p>Markdown-aware tokenizer tracking headings, inline code, and fences.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">11 Precedence Matchers</span></div>
+            <p><code>cve_id</code>, <code>standard_id</code>, <code>error_code</code>, <code>infra_state</code>, <code>protocol</code>, <code>function_symbol</code>, <code>config_key</code>, <code>cli_flag</code>, <code>identifier</code>, <code>acronym</code>, <code>technical_phrase</code>.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">FilterConfig &amp; Remediations</span></div>
+            <p>Shannon-entropy and ephemeral-ID filters, Kubernetes pod suffix canonicalization, <code>signal_score</code>, and a static remediation catalog.</p>
+          </div>
+        </div>
+
+        <div class="arch-col">
+          <span class="arch-col-title">Execution Surfaces</span>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">scratee</span><span class="crate-tag">CLI</span></div>
+            <p>Terminal tables, CI JSON/JSONL, and sorted recursive folder walks.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">scratee-tui</span><span class="crate-tag">TUI</span></div>
+            <p>Interactive context explorer with <code>--baseline</code> regression diffs.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">scratee-wasm</span><span class="crate-tag">Browser</span></div>
+            <p>ES module powering this workbench and the VS Code extension.</p>
+          </div>
+          <div class="crate-item">
+            <div class="crate-item-head"><span class="crate-name">scratee-mcp · scratee-api</span><span class="crate-tag">Agents / HTTP</span></div>
+            <p>Local <code>stdio</code> MCP server for coding agents and stateless Axum HTTP container.</p>
+          </div>
         </div>
       </div>
 
-      <div class="arch-notes" data-reveal-group>
-        <div class="reveal">
-          <h3 class="mono">scratee-log</h3>
-          <p>Strips ANSI escape codes, unwraps Splunk/Cloudflare/Vercel NDJSON down to its <code>message</code>, <code>error</code> and <code>stack</code> payloads,
-            and filters timestamps, UUIDs and commit SHAs. <code>focus_failures</code> keeps failure lines and <code>±3</code> lines of context.</p>
+      <h3 class="mt-40 sub-heading">What SCRATEE is not</h3>
+      <div class="boundaries-grid">
+        <div class="boundary-card">
+          <h3>Not an LLM</h3>
+          <p>No model weights, embeddings, or generated summaries. It returns deterministic terms and static remediation entries; reasoning stays with you or your agent.</p>
         </div>
-        <div class="reveal">
-          <h3 class="mono">scratee-core</h3>
-          <p>A Markdown-aware tokenizer tracks headings, inline code and fenced blocks, then six ordered matchers
-            (<code>cve_id</code>, <code>standard_id</code>, <code>error_code</code>, <code>function_symbol</code>, <code>identifier</code>, <code>acronym</code>) classify tokens.
-            Two profiles ship embedded: <code>logs</code> and <code>default-tech</code>.</p>
+        <div class="boundary-card">
+          <h3>Not an AST parser</h3>
+          <p>Reads raw text rather than compiler syntax trees. Every <code>::</code> path classifies as <code>function_symbol</code>, and mdBook <code>{{#include}}</code> targets are not read.</p>
         </div>
-        <div class="reveal">
-          <h3 class="mono">scratee-pdf</h3>
-          <p>Reads page text with the pure-Rust <code>lopdf</code> parser and runs <code>scratee-core</code> page by page.
-            Scanned, image-only PDFs are flagged instead of guessed at.</p>
+        <div class="boundary-card">
+          <h3>Not an SCA scanner or OCR tool</h3>
+          <p>Extracts advisory IDs written in text without resolving lockfiles, and flags image-only PDFs as <code>is_likely_scanned</code> instead of running OCR.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ============ Use cases (CI/CD primary + secondary strip) ============ -->
-  <section id="use-cases" class="section" aria-labelledby="uc-title">
-    <div class="container">
-      <p class="eyebrow reveal">Use Cases</p>
-      <h2 id="uc-title" class="gradient-text reveal">Start with a failed build. Keep the engine for everything else.</h2>
-
-      <article class="uc-featured reveal">
-        <div class="uc-copy">
-          <span class="use-num mono">FASTEST WAY IN</span>
-          <h3>CI/CD &amp; Platform Log Triage</h3>
-          <p>
-            Point <code>scratee extract build.log --focus-failures --top-k 20</code> at noisy Jenkins, GitHub Actions,
-            Vercel, Cloudflare or Kubernetes logs to pull out <code>TS2322</code>, <code>ERR_CONNECTION_RESET</code>,
-            <code>OOMKilled</code>, <code>SIGKILL</code> and stack frames in milliseconds.
-          </p>
-          <ul class="uc-points">
-            <li><span class="dot-ok" aria-hidden="true">✓</span>Strips ANSI colors, timestamps, UUIDs, Ray IDs and commit SHAs automatically</li>
-            <li><span class="dot-ok" aria-hidden="true">✓</span>Unwraps structured NDJSON so field keys like <code>trace_id</code> never pollute results</li>
-            <li><span class="dot-ok" aria-hidden="true">✓</span>Feeds compact JSON into step summaries or coding agents without burning tokens on <code>INFO</code></li>
-            <li><span class="dot-ok" aria-hidden="true">✓</span>Jump straight into highlighted source lines or diff against a passing run with <code>scratee-tui --baseline</code></li>
-          </ul>
-        </div>
-
-        <div class="uc-visual">
-          <div class="before-after" role="group" aria-label="Example: raw noisy log line and extracted term">
-            <div class="ba-row">
-              <span class="ba-label mono">raw log</span>
-              <code class="ba-raw">\x1b[31mERROR\x1b[0m 2026-12-13T17:53:12.441Z fetch failed: ERR_CONNECTION_RESET trace_id=4bf92f35...</code>
-            </div>
-            <div class="ba-row">
-              <span class="ba-label mono">extracted</span>
-              <span class="ba-out">
-                <span class="kind kind-error_code">ERR_CONNECTION_RESET</span>
-                <span class="mono ba-meta">error_code · L25 · score 0.400</span>
-              </span>
-            </div>
-          </div>
-          <div class="chip-row mono" role="group" aria-label="Example log metadata_tags">
-            <span class="tag-chip">err_connection_reset</span>
-            <span class="tag-chip">ts2322</span>
-            <span class="tag-chip">oomkilled</span>
-            <span class="tag-chip">sigkill</span>
-            <span class="tag-chip">crashloopbackoff</span>
-          </div>
-        </div>
-      </article>
-
-      <div class="also-strip reveal">
-        <p class="also-label">Same engine, same JSON: Markdown specs, PDFs and MCP agents</p>
-        <div class="also-grid">
-          <div class="also-item">
-            <h3>Markdown &amp; Hybrid RAG</h3>
-            <p>
-              Attach exact <code>metadata_tags</code> and byte spans to vector chunks, keeping
-              <span class="kind kind-standard_id">standard_id</span> (<code>EIP-1559</code>, <code>RFC-9110</code>)
-              cleanly separate from <span class="kind kind-cve_id">cve_id</span> (<code>CVE-2024-3094</code>).
-            </p>
-          </div>
-          <div class="also-item">
-            <h3>Technical PDFs</h3>
-            <p>
-              Pure-Rust <code>scratee-pdf</code> extracts page-indexed citations (<code>p. 1, 2</code>) from specs and whitepapers,
-              and flags image-only scans instead of hallucinating.
-            </p>
-          </div>
-          <div class="also-item">
-            <h3>MCP Coding Agents</h3>
-            <p>
-              Expose <code>extract_file</code> and <code>extract_text</code> locally over <code>stdio</code> via
-              <code>scratee-mcp</code> for Claude Code and Cursor with zero token waste.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ Roadmap (planned, not shipped) ============ -->
-  <section id="roadmap" class="section" aria-labelledby="roadmap-title">
-    <div class="container">
-      <p class="eyebrow reveal">Roadmap</p>
-      <h2 id="roadmap-title" class="gradient-text reveal">Planned for future releases.</h2>
-      <p class="section-lede reveal">
-        Everything above this section works in v0.2.1. These items are planned and not yet shipped, and none has a date.
-        Ideas and pull requests are welcome on
-        <a href="https://github.com/scrapydev20/scratee/issues" rel="noopener">GitHub</a>.
-      </p>
-
-      <div class="roadmap-grid" data-reveal-group>
-        <div class="also-item reveal">
-          <h3>Sharper acronyms <span class="status-tag tag-soon mono">planned</span></h3>
-          <p>Fewer false positives from ordinary uppercase words, such as SQL keywords, which are classified as
-            <span class="kind kind-acronym">acronym</span> today.</p>
-        </div>
-        <div class="also-item reveal">
-          <h3>More standards and advisory IDs <span class="status-tag tag-soon mono">planned</span></h3>
-          <p><code>PEP-N</code> and <code>BIP-N</code> as <span class="kind kind-standard_id">standard_id</span>, and
-            <code>RUSTSEC-*</code>, <code>PYSEC-*</code> and <code>GO-*</code> as <span class="kind kind-cve_id">cve_id</span>.
-            Today: EIP, ERC and RFC; CVE, CWE and GHSA.</p>
-        </div>
-        <div class="also-item reveal">
-          <h3>VS Code extension <span class="status-tag tag-soon mono">planned</span></h3>
-          <p>A Marketplace release of the extension. Today it builds only from source, in
-            <code>apps/vscode-ext</code> in the repository.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ Install (open source) ============ -->
+  <!-- ============ Install ============ -->
   <section id="install" class="section" aria-labelledby="install-title">
     <div class="container">
-      <div class="window install-card reveal">
-        <div class="install-copy">
-          <p class="eyebrow">Open source · MIT OR Apache-2.0</p>
-          <h2 id="install-title" class="gradient-text">Install in one line.</h2>
-          <p class="section-lede">The <code>scratee</code> CLI for terminals and CI, plus <code>scratee-mcp</code> for coding agents.
-            Prebuilt for Linux, macOS and Windows on GitHub Releases, and verified against the release's
-            <code>SHA256SUMS.txt</code> before anything is installed. No account, no API key, no telemetry.</p>
+      <div class="panel install-card">
+        <div>
+          <h2 id="install-title">Install locally in one command</h2>
+          <p class="section-lede mb-0">
+            Prebuilt Linux, macOS, and Windows binaries are published on GitHub Releases and verified against <code>SHA256SUMS.txt</code> before installation. Scripts install into user-local directories without <code>sudo</code>.
+          </p>
           <div class="install-links">
-            <a class="btn btn-primary" href="./docs.html">Read the docs</a>
-            <a class="btn nav-gh" href="https://github.com/scrapydev20/scratee" rel="noopener">
-              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-              <span>Star on GitHub</span>
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/scrapydev20/scratee/releases" rel="noopener">Releases</a>
+            <a class="btn btn-primary" href="./docs.html">Read Reference Docs</a>
+            <a class="btn" href="./wasm.html">Open WASM Guide</a>
+            <a class="btn btn-ghost" href="https://github.com/scrapydev20/scratee/releases" rel="noopener">GitHub Releases</a>
+            <a class="btn btn-ghost" href="https://x.com/ashutoshrana_20" rel="noopener">DM on X</a>
+            <a class="btn btn-ghost" href="https://www.instagram.com/scrapydev20/" rel="noopener">Instagram</a>
           </div>
         </div>
 
@@ -694,7 +764,7 @@ const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary:
           <div class="install-row">
             <p class="install-label"><span class="mono">Cargo</span> <span class="hint">Rust 1.100+, any platform</span></p>
             <div class="code-panel">
-              <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="install-cargo" aria-label="Copy the Cargo install command">
+              <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="install-cargo" aria-label="Copy Cargo install command">
                 <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
                 <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="btn-label">Copy</span>
@@ -702,10 +772,11 @@ const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary:
 <pre class="code mono" tabindex="0"><code id="install-cargo">cargo install scratee</code></pre>
             </div>
           </div>
+
           <div class="install-row">
-            <p class="install-label"><span class="mono">macOS / Linux</span> <span class="hint">prebuilt, checksum-verified</span></p>
+            <p class="install-label"><span class="mono">macOS / Linux</span> <span class="hint">prebuilt, SHA-256 verified</span></p>
             <div class="code-panel">
-              <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="install-sh" aria-label="Copy the macOS / Linux install command">
+              <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="install-sh" aria-label="Copy macOS and Linux install command">
                 <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
                 <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="btn-label">Copy</span>
@@ -713,10 +784,11 @@ const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary:
 <pre class="code mono" tabindex="0"><code id="install-sh">curl -fsSL https://scratee.scrapydev20.com/install.sh | sh</code></pre>
             </div>
           </div>
+
           <div class="install-row">
-            <p class="install-label"><span class="mono">Windows</span> <span class="hint">PowerShell, prebuilt</span></p>
+            <p class="install-label"><span class="mono">Windows PowerShell</span> <span class="hint">prebuilt, SHA-256 verified</span></p>
             <div class="code-panel">
-              <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="install-ps1" aria-label="Copy the Windows install command">
+              <button type="button" class="btn btn-sm btn-copy copy-code" data-copy="install-ps1" aria-label="Copy Windows PowerShell install command">
                 <svg class="icon icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 009 1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
                 <svg class="icon icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="btn-label">Copy</span>
@@ -724,11 +796,46 @@ const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary:
 <pre class="code mono" tabindex="0"><code id="install-ps1">irm https://scratee.scrapydev20.com/install.ps1 | iex</code></pre>
             </div>
           </div>
-          <p class="install-note">Read the scripts before you pipe them to a shell:
-            <a href="./install.sh">install.sh</a> · <a href="./install.ps1">install.ps1</a>.
-            They install <code>scratee</code> and <code>scratee-mcp</code> into <code>~/.local/bin</code> or <code>%LOCALAPPDATA%\scratee\bin</code> and never ask for <code>sudo</code>.
-            For the interactive TUI (or MCP via Cargo), run <code>cargo install scratee-tui</code> or <code>cargo install scratee-mcp</code>.</p>
+          <p class="install-note">Inspect the scripts first: <a href="./install.sh">install.sh</a> · <a href="./install.ps1">install.ps1</a>. Also available via Cargo: <code>scratee-tui</code> and <code>scratee-mcp</code>.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section id="faq" class="section" aria-labelledby="faq-title">
+    <div class="container">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <p class="section-lede">Direct answers on locality, UTF-8 byte spans, WebAssembly usage, and remediation hints.</p>
+
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Do files pasted or dropped into the WebAssembly workbench leave my browser?</summary>
+          <div class="faq-body">
+            <p>No. The page loads <code>scratee_wasm_bg.wasm</code> from the same origin and executes extraction synchronously inside your browser tab. A Content-Security-Policy restricts <code>connect-src</code> to <code>'self'</code> and sets <code>form-action 'none'</code>, so 0 bytes of document content are ever transmitted.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Why are spans UTF-8 byte offsets instead of JavaScript string indices?</summary>
+          <div class="faq-body">
+            <p>Rust strings are UTF-8, and SCRATEE returns identical byte offsets across CLI, Rust libraries, MCP, HTTP, and WebAssembly so downstream indexers and highlighters share one coordinate system. In JavaScript, slice <code>new TextEncoder().encode(text)</code> and decode each slice with <code>TextDecoder</code>. See the live slicer demo in the <a href="./wasm.html#spans">WASM Guide</a>.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>How do deterministic remediation hints work without an LLM?</summary>
+          <div class="faq-body">
+            <p><code>scratee-core</code> embeds a compile-time static catalog mapping known error codes, Kubernetes states, POSIX/filesystem errors, SQLSTATE codes, and HTTP failures to a concise <code>cause</code>, imperative <code>fix</code>, and optional <code>verify_cmd</code>. Lookups take microseconds with zero network calls.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens when I upload a large or scanned PDF in the browser?</summary>
+          <div class="faq-body">
+            <p>The workbench caps uploads at 10 MB, and <code>scratee-wasm</code> enforces a 64 MiB decompressed PDF content budget so hostile files cannot exhaust your tab. Scanned image-only PDFs return <code>is_likely_scanned: true</code> with a clear warning instead of guessing text.</p>
+          </div>
+        </details>
       </div>
     </div>
   </section>
@@ -736,13 +843,16 @@ const pdf = extract_pdf(bytes, 25);  <span class="c">// { pages: [...], summary:
 
 <footer class="footer">
   <div class="container footer-inner">
-    <p class="mono">Built in Rust. Compiled to WebAssembly. MIT OR Apache-2.0.</p>
+    <p class="mono">SCRATEE v0.2.1 · Built in Rust, compiled to WebAssembly · MIT OR Apache-2.0</p>
     <nav class="footer-links" aria-label="Footer">
       <a href="./docs.html">Docs</a>
+      <a href="./wasm.html">WASM Guide</a>
+      <a href="./llms.txt">llms.txt</a>
       <a href="https://github.com/scrapydev20/scratee" rel="noopener">GitHub</a>
       <a href="https://github.com/scrapydev20/scratee/releases" rel="noopener">Releases</a>
       <a href="https://github.com/scrapydev20/scratee/blob/main/SECURITY.md" rel="noopener">Security</a>
-      <a href="https://scrapydev20.com" rel="noopener">scrapydev20.com</a>
+      <a href="https://x.com/ashutoshrana_20" rel="noopener">X (@ashutoshrana_20)</a>
+      <a href="https://www.instagram.com/scrapydev20/" rel="noopener">Instagram (@scrapydev20)</a>
     </nav>
   </div>
 </footer>
