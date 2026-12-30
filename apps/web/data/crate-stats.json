@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-30",
   "source": "crates.io + GitHub Releases",
-  "total_crate_downloads": 213,
-  "total_recent_downloads": 213,
-  "github_release_downloads": 29,
+  "total_crate_downloads": 220,
+  "total_recent_downloads": 220,
+  "github_release_downloads": 33,
   "crates": [
     {
       "name": "scratee",
@@ -18,8 +18,8 @@
       "name": "scratee-core",
       "role": "Core library",
       "published": true,
-      "downloads": 77,
-      "recent_downloads": 77,
+      "downloads": 80,
+      "recent_downloads": 80,
       "version": "0.2.1",
       "url": "https://crates.io/crates/scratee-core"
     },
@@ -27,8 +27,8 @@
       "name": "scratee-log",
       "role": "Log adapter",
       "published": true,
-      "downloads": 52,
-      "recent_downloads": 52,
+      "downloads": 54,
+      "recent_downloads": 54,
       "version": "0.2.1",
       "url": "https://crates.io/crates/scratee-log"
     },
@@ -36,8 +36,8 @@
       "name": "scratee-pdf",
       "role": "PDF adapter",
       "published": true,
-      "downloads": 52,
-      "recent_downloads": 52,
+      "downloads": 54,
+      "recent_downloads": 54,
       "version": "0.2.1",
       "url": "https://crates.io/crates/scratee-pdf"
     },
